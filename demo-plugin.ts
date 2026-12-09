@@ -1,0 +1,33 @@
+import type { Plugin } from 'vite';
+import { tmdbWith } from './supabase/functions/films/tmdb.ts';
+
+/** Film search and posters for the demo. The demo works without them too. */
+export function demoPlugin(token: string): Plugin {
+  const tmdb = tmdbWith(token);
+  return {
+    name: 'demo-films',
+    configureServer: (server) => {
+      server.middlewares.use('/api/films', async (req, res) => {
+        const send = (status: number, body: unknown) => {
+          res.statusCode = status;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify(body));
+        };
+        try {
+          if (req.method !== 'POST') return send(405, {});
+          if (!token) return send(503, { error: 'TMDB_READ_TOKEN is missing from .env.local' });
+          let text = '';
+          for await (const part of req) text += part;
+          const ask = JSON.parse(text);
+          if (typeof ask.search === 'string') return send(200, await tmdb.search(ask.search));
+          const id = ask.tmdbId ?? (await tmdb.match(String(ask.title), Number(ask.year)));
+          const film = Number.isInteger(id) ? await tmdb.details(id) : null;
+          send(film ? 200 : 404, film ?? {});
+        } catch (e) {
+          console.error('[demo-films]', e instanceof Error ? e.message : e);
+          send(502, {});
+        }
+      });
+    },
+  };
+}

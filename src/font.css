@@ -1,0 +1,5 @@
+/* Splentinex: a free version of Plantin, from ctan.org/pkg/splentinex. */
+@font-face { font-family: Splentinex; font-display: swap; src: url('./fonts/Splentinex-Regular.woff2') format('woff2'); }
+@font-face { font-family: Splentinex; font-display: swap; font-style: italic; src: url('./fonts/Splentinex-Italic.woff2') format('woff2'); }
+@font-face { font-family: Splentinex; font-display: swap; font-weight: 700; src: url('./fonts/Splentinex-Bold.woff2') format('woff2'); }
+@font-face { font-family: Splentinex; font-display: swap; font-weight: 700; font-style: italic; src: url('./fonts/Splentinex-BoldItalic.woff2') format('woff2'); }

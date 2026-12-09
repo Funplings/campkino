@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+.env.*
+supabase/.temp
+supabase/.branches
+.DS_Store
+.claude/settings.local.json
+supabase/.env

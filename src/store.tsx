@@ -1,0 +1,287 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { must, supabase } from './supabase';
+import { filmService, type TmdbFilm } from './tmdb';
+import type { Film, Flag, Log, Member, Thread } from './types';
+
+const MIN = 60_000;
+const DAY = 86_400_000;
+export const FLAG_DAYS = 14;
+/** TMDB lets us keep its data for 6 months. We copy it again before that. */
+const TMDB_DAYS = 150;
+
+export type Imported = { title: string; year: number; date: string; note: string; tags: string[] };
+
+/** "70s, Slow  cinema" gives "70s" and "slow cinema". */
+export const cleanTags = (text: string[]) =>
+  [...new Set(text.flatMap((t) => t.split(',')).map((t) => t.trim().replace(/\s+/g, ' ').toLowerCase().slice(0, 50)).filter(Boolean))].slice(0, 30);
+
+/** The film on our list that this TMDB film is, if any. */
+export const sameFilm = (films: Film[], t: TmdbFilm) =>
+  films.find((f) => f.tmdbId === t.tmdbId) ?? films.find((f) => !f.tmdbId && f.year === t.year && f.title.toLowerCase() === t.title.toLowerCase());
+
+/** Reads every row. The server sends 1000 at a time. */
+async function rows(table: string, columns: string, where: Record<string, string> = {}): Promise<any[]> {
+  const all: any[] = [];
+  for (;;) {
+    let query = supabase.from(table).select(columns).order(table === 'talk_flags' ? 'created_at' : 'id').range(all.length, all.length + 999);
+    for (const [column, value] of Object.entries(where)) query = query.eq(column, value);
+    const page = await must(query);
+    all.push(...page);
+    if (page.length < 1000) return all;
+  }
+}
+
+const toFilm = (r: any): Film => ({
+  id: r.id, title: r.title, year: r.year, director: r.director ?? undefined, poster: r.poster ?? undefined,
+  tmdbId: r.tmdb_id ?? undefined, tmdbAt: r.tmdb_at ? Date.parse(r.tmdb_at) : undefined,
+});
+const toLog = (r: any): Log => {
+  const mine = [r.private_notes ?? []].flat()[0];
+  return { id: r.id, memberId: r.member_id, filmId: r.film_id, date: r.seen_on, note: mine?.body ?? '', tags: mine?.tags ?? [] };
+};
+
+const loadFilms = async () => (await rows('films', '*')).map(toFilm);
+const loadMine = async (me: string) => (await rows('viewings', '*, private_notes(body, tags)', { member_id: me })).map(toLog);
+async function loadTalk() {
+  const [members, threads, flags] = await Promise.all([
+    rows('members', 'id, name, bio, owner'),
+    rows('threads', 'id, title, thread_films(film_id, position), posts(id, author_id, body, reply_to, created_at)'),
+    rows('talk_flags', '*'),
+  ]);
+  return {
+    members: members as Member[],
+    flags: flags.map((f): Flag => ({ memberId: f.member_id, filmId: f.film_id, at: Date.parse(f.created_at) })),
+    threads: threads.filter((t) => t.posts.length).map((t): Thread => ({
+      id: t.id, title: t.title,
+      filmIds: t.thread_films.sort((a: any, b: any) => a.position - b.position).map((f: any) => f.film_id),
+      posts: t.posts
+        .map((p: any) => ({ id: p.id, authorId: p.author_id ?? '', at: Date.parse(p.created_at), body: p.body, replyTo: p.reply_to ?? undefined }))
+        .sort((a: any, b: any) => a.at - b.at),
+    })),
+  };
+}
+
+export const newest = (a: Log, b: Log) => b.date.localeCompare(a.date);
+
+type Loaded = { films: Film[]; logs: Log[]; members: Member[]; flags: Flag[]; threads: Thread[] };
+export type Where = { film_id: string } | { member_id: string };
+
+/** Everything that changes data. Each one throws when the server refuses or is not available. See useAct. */
+export type Actions = {
+  addFilm: (title: string, year: number) => Promise<string>;
+  addTmdbFilm: (tmdbId: number) => Promise<string>;
+  /** Adds the director and poster. */
+  addDetails: (filmId: string) => Promise<unknown>;
+  saveLog: (input: { id?: string; filmId: string; date: string; note: string; tags: string[] }, wantsToTalk: boolean) => Promise<void>;
+  toggleFlag: (filmId: string) => Promise<void>;
+  /** Each discussion belongs to one film. */
+  addThread: (title: string, filmId: string, body: string) => Promise<string>;
+  addPost: (threadId: string, body: string, replyTo?: string) => Promise<string>;
+  /** Adds viewings that you did not log yet. Returns how many were new. */
+  importLogs: (entries: Imported[]) => Promise<number>;
+  saveProfile: (name: string, bio: string) => Promise<void>;
+  /** Who saw this film, or what this person saw. */
+  viewings: (where: Where) => Promise<Log[]>;
+  /** Only in the demo. */
+  demo?: { viewAs: (id: string) => void; reset: () => () => void };
+};
+
+/** Everything that reads data. */
+export function views(data: Loaded, me: Member) {
+  const film = (id: string) => data.films.find((f) => f.id === id);
+  const member = (id: string) => data.members.find((m) => m.id === id);
+  const lastPost = (t: Thread) => Math.max(...t.posts.map((p) => p.at));
+  return {
+    data, me, film, member, lastPost,
+    thread: (id: string) => data.threads.find((t) => t.id === id),
+    activeFlags: () => data.flags.filter((f) => Date.now() - f.at < FLAG_DAYS * DAY).sort((a, b) => b.at - a.at),
+    nameOf: (id: string) => (id === me.id ? 'You' : member(id)?.name ?? 'Former member'),
+    filmName: (id: string) => { const f = film(id); return f ? `${f.title} (${f.year})` : 'Unknown film'; },
+    /** My last viewing of this film. */
+    myLog: (filmId: string) => data.logs.find((l) => l.filmId === filmId),
+    /** My tags, with the one I use most first. */
+    myTags: () => {
+      const count = new Map<string, number>();
+      for (const t of data.logs.flatMap((l) => l.tags)) count.set(t, (count.get(t) ?? 0) + 1);
+      return [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)! || a.localeCompare(b));
+    },
+    threadsFor: (filmId: string) => data.threads.filter((t) => t.filmIds.includes(filmId)).sort((a, b) => lastPost(b) - lastPost(a)),
+    /** Trending films = how many different people posted about them in the last week, then the latest post. No other numbers. */
+    trending: (limit: number) => {
+      const scores = new Map<string, { people: Set<string>; last: number }>();
+      for (const t of data.threads) {
+        for (const id of t.filmIds) {
+          const s = scores.get(id) ?? { people: new Set<string>(), last: 0 };
+          for (const p of t.posts) {
+            if (Date.now() - p.at < 7 * DAY) s.people.add(p.authorId);
+            s.last = Math.max(s.last, p.at);
+          }
+          scores.set(id, s);
+        }
+      }
+      return [...scores]
+        .sort(([, a], [, b]) => b.people.size - a.people.size || b.last - a.last)
+        .map(([id]) => film(id)).filter((f): f is Film => !!f).slice(0, limit);
+    },
+    /** Popular = how many different people posted in the last week, then the latest post. No votes, and reply counts don't matter. */
+    popular: (list: Thread[]) => {
+      const people = (t: Thread) => new Set(t.posts.filter((p) => Date.now() - p.at < 7 * DAY).map((p) => p.authorId)).size;
+      return [...list].sort((a, b) => people(b) - people(a) || lastPost(b) - lastPost(a));
+    },
+  };
+}
+
+function useActions(me: Member, data: Loaded): Actions {
+  const cache = useQueryClient();
+  return useMemo(() => {
+    const reload = (...keys: string[]) => Promise.all(keys.map((k) => cache.invalidateQueries({ queryKey: [k] })));
+    const askFilmService = async (ask: { tmdbId: number } | { filmId: string }) => {
+      const f = toFilm(await filmService<any>(ask));
+      cache.setQueryData<Film[]>(['films'], (list = []) => [...list.filter((x) => x.id !== f.id), f]);
+      return f.id;
+    };
+    return {
+      addFilm: async (title, year) => {
+        const id = await must(supabase.rpc('add_film', { title, year }));
+        await reload('films');
+        return id;
+      },
+      addTmdbFilm: (tmdbId) => askFilmService({ tmdbId }),
+      addDetails: (filmId) => askFilmService({ filmId }),
+      saveLog: async (input, wantsToTalk) => {
+        await must(supabase.rpc('save_viewing', {
+          viewing_id: input.id ?? crypto.randomUUID(), film_id: input.filmId, seen_on: input.date, note: input.note, talk: wantsToTalk, tags: input.tags,
+        }));
+        await reload('mine', 'talk', 'viewings');
+      },
+      toggleFlag: async (filmId) => {
+        const on = data.flags.some((f) => f.memberId === me.id && f.filmId === filmId && Date.now() - f.at < FLAG_DAYS * DAY);
+        // An expired flag may still be there.
+        await must(supabase.from('talk_flags').delete().eq('member_id', me.id).eq('film_id', filmId));
+        if (!on) await must(supabase.from('talk_flags').insert({ film_id: filmId }));
+        await reload('talk');
+      },
+      addThread: async (title, filmId, body) => {
+        const id = crypto.randomUUID();
+        await must(supabase.rpc('start_thread', { thread_id: id, title, film_ids: [filmId], body }));
+        await reload('talk');
+        return id;
+      },
+      addPost: async (threadId, body, replyTo) => {
+        const id = crypto.randomUUID();
+        await must(supabase.from('posts').insert({ id, thread_id: threadId, body: body.trim(), reply_to: replyTo }));
+        await reload('talk');
+        return id;
+      },
+      importLogs: async (entries) => {
+        let added = 0;
+        for (let i = 0; i < entries.length; i += 250) added += await must(supabase.rpc('import_viewings', { entries: entries.slice(i, i + 250) }));
+        await reload('films', 'mine', 'viewings');
+        return added;
+      },
+      saveProfile: async (name, bio) => {
+        await must(supabase.from('members').update({ name: name.trim(), bio: bio.trim() }).eq('id', me.id));
+        await reload('talk');
+      },
+      viewings: async (where) => (await rows('viewings', '*', where)).map(toLog),
+    };
+  }, [cache, me.id, data.flags]);
+}
+
+export const StoreContext = createContext<(ReturnType<typeof views> & Actions) | null>(null);
+
+function Ready({ data, me, children }: { data: Loaded; me: Member; children: ReactNode }) {
+  const actions = useActions(me, data);
+  const value = useMemo(() => ({ ...views(data, me), ...actions }), [data, me, actions]);
+  const { addDetails } = actions;
+  useEffect(() => {
+    let stop = false;
+    void (async () => {
+      for (const f of data.films.filter((x) => x.tmdbId && x.tmdbAt && Date.now() - x.tmdbAt > TMDB_DAYS * DAY).slice(0, 20)) {
+        if (!stop) await addDetails(f.id).catch(() => undefined);
+      }
+    })();
+    return () => { stop = true; };
+    // Once per visit is enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+/** Loads the site for the person who signed in. `newcomer` shows when that person has no profile yet. */
+export function StoreProvider({ userId, newcomer, failed, children }: {
+  userId: string; newcomer: ReactNode; failed: (retry: () => void) => ReactNode; children: ReactNode;
+}) {
+  const cache = useQueryClient();
+  const films = useQuery({ queryKey: ['films'], queryFn: loadFilms, staleTime: 30 * MIN });
+  const talk = useQuery({ queryKey: ['talk'], queryFn: loadTalk, refetchInterval: 2 * MIN });
+  const mine = useQuery({ queryKey: ['mine', userId], queryFn: () => loadMine(userId) });
+
+  // Someone may start a thread about a film that was added after we loaded the list.
+  const missing = useMemo(() => {
+    const known = new Set(films.data?.map((f) => f.id));
+    return talk.data && films.data
+      ? [...talk.data.threads.flatMap((t) => t.filmIds), ...talk.data.flags.map((f) => f.filmId)].filter((id) => !known.has(id)).join()
+      : '';
+  }, [films.data, talk.data]);
+  useEffect(() => { if (missing) void cache.invalidateQueries({ queryKey: ['films'] }); }, [missing, cache]);
+
+  const data = useMemo(
+    () => (films.data && talk.data && mine.data ? { films: films.data, logs: [...mine.data].sort(newest), ...talk.data } : undefined),
+    [films.data, talk.data, mine.data],
+  );
+  if (data) {
+    const me = data.members.find((m) => m.id === userId);
+    return me ? <Ready data={data} me={me}>{children}</Ready> : newcomer;
+  }
+  if ([films, talk, mine].some((q) => q.isError)) return failed(() => void cache.refetchQueries());
+  return null;
+}
+
+export function useStore() {
+  const value = useContext(StoreContext);
+  if (!value) throw new Error('useStore needs StoreProvider');
+  return value;
+}
+
+/** Who saw this film, or what this person saw. Newest first. */
+export function useViewings(where: Where) {
+  const { me, viewings } = useStore();
+  const { data } = useQuery({ queryKey: ['viewings', me.id, where], queryFn: async () => (await viewings(where)).sort(newest) });
+  return data ?? [];
+}
+
+export const isoDay = (t: number) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+export const toDate = (iso: string) => new Date(`${iso}T12:00:00`);
+export const today = () => isoDay(Date.now());
+
+/** "Fri, Jan 2, 2026, 8:06 AM" */
+export const dateTime = (t: number) =>
+  new Date(t).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+export function ago(t: number) {
+  const min = Math.round((Date.now() - t) / 60_000);
+  if (min < 1) return 'Just now';
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return h === 1 ? '1 hour ago' : `${h} hours ago`;
+  const d = Math.round(h / 24);
+  if (d < 7) return d === 1 ? 'Yesterday' : `${d} days ago`;
+  if (d < 31) { const w = Math.round(d / 7); return w === 1 ? 'Last week' : `${w} weeks ago`; }
+  if (d < 365) { const m = Math.max(1, Math.round(d / 30)); return m === 1 ? 'Last month' : `${m} months ago`; }
+  return new Date(t).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+}
+
+/** "Saw it ..." wording for a viewing date. */
+export function sawWhen(iso: string) {
+  const days = Math.round((toDate(today()).getTime() - toDate(iso).getTime()) / DAY);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days} days ago`;
+  if (days < 60) return `on ${toDate(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+  return `in ${toDate(iso).getFullYear()}`;
+}
