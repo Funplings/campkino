@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { DEMO, must, supabase } from './supabase';
 import type { Film } from './types';
@@ -16,20 +17,33 @@ export async function filmService<T>(body: Ask, signal?: AbortSignal): Promise<N
 
 export const posterUrl = (path: string, width: 92 | 185 | 342 = 185) => `https://image.tmdb.org/t/p/w${width}${path}`;
 
-/** Searches as the query changes, after a short pause. */
+const TEN_MINUTES = 10 * 60_000;
+const searchKey = (q: string) => ['film-search', q.toLowerCase().replace(/\s+/g, ' ')];
+
+/**
+ * Searches as the query changes, after a short pause.
+ * The browser keeps each answer for 10 minutes, so a repeated search shows at once.
+ */
 export function useTmdbSearch(query: string) {
   const q = query.trim();
-  const [found, setFound] = useState<{ q: string; films: TmdbFilm[]; failed: boolean }>({ q: '', films: [], failed: false });
+  const cache = useQueryClient();
+  const saved = (text: string) => !!text && cache.getQueryData(searchKey(text)) !== undefined;
+  const [asked, setAsked] = useState(q);
   useEffect(() => {
-    if (!q) return;
-    const abort = new AbortController();
-    const timer = setTimeout(() => {
-      filmService<TmdbFilm[]>({ search: q }, abort.signal)
-        .then((films) => { if (!abort.signal.aborted) setFound({ q, films, failed: false }); })
-        .catch(() => { if (!abort.signal.aborted) setFound({ q, films: [], failed: true }); });
-    }, 250);
-    return () => { clearTimeout(timer); abort.abort(); };
+    if (saved(q)) { setAsked(q); return; }
+    const timer = setTimeout(() => setAsked(q), 250);
+    return () => clearTimeout(timer);
   }, [q]);
-  const current = found.q === q;
-  return { films: q && current ? found.films : [], pending: !!q && !current, failed: !!q && current && found.failed };
+  const shown = saved(q) ? q : asked;
+  const search = useQuery({
+    queryKey: searchKey(shown),
+    queryFn: ({ signal }) => filmService<TmdbFilm[]>({ search: shown }, signal),
+    enabled: !!shown, staleTime: TEN_MINUTES, gcTime: TEN_MINUTES, retry: false,
+  });
+  const current = !!q && shown === q;
+  return {
+    films: current ? search.data ?? [] : [],
+    pending: !!q && (!current || search.isPending),
+    failed: current && search.isError,
+  };
 }
