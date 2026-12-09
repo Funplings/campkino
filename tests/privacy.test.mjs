@@ -258,6 +258,15 @@ test('A Google account needs an invite link to join', async () => {
   ok(await gus.rpc('join_site', { name: `Gus ${run}`, code: link.code }));
 });
 
+test('Only owners see the site numbers', async () => {
+  const stats = ok(await alice.rpc('site_stats', { weeks: 4 }));
+  assert.equal(stats.weeks.length, 4);
+  assert.ok(stats.totals.members >= 2 && stats.totals.posts >= 1 && stats.totals.waiting >= 1);
+  assert.ok((await bob.rpc('site_stats', {})).error, 'a member sees the numbers');
+  assert.ok((await carol.rpc('site_stats', {})).error, 'a non-member sees the numbers');
+  assert.ok((await anon.rpc('site_stats', {})).error, 'a stranger sees the numbers');
+});
+
 test('A reply answers a post in the same thread', async () => {
   const other = randomUUID();
   ok(await bob.rpc('start_thread', { thread_id: other, title: 'Does it end well?', film_ids: [film], body: 'Yes.' }));

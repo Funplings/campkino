@@ -35,6 +35,7 @@ flowchart LR
 | Hosting | Vercel builds `npm run build` on each push to `main` and serves the `dist/` folder | Vercel project |
 | Sign-in | Supabase Auth sends a sign-in link by email, or people sign in with Google. There are no passwords. The Google button shows only when Google is on in Supabase. | `src/Gate.tsx` |
 | Invites | A person joins with a one-time invite link, or with an email address that an owner added. Owners make as many links as they want. Other members have a limit (3 by default, in `members.invite_limit`). A link stops working after 30 days. The site records who invited whom. | `src/pages/Account.tsx`, `src/invite.ts` |
+| Stats | An owner-only page (menu → Stats) with members, posts, films logged and invite links, by week. The numbers come from the database function `site_stats`. | `src/pages/Stats.tsx` |
 | Visitor counts | Vercel Web Analytics. It gets the kind of page only (such as `/film/:id`), never ids, search words or invite codes. It uses no cookies. | `src/Visits.tsx` |
 | Database | Postgres in Supabase. Each table has row-level security rules. | `supabase/migrations/` |
 | Film service | A Supabase Edge Function. It searches TMDB and saves a copy of each film. It keeps the TMDB token out of the browser, and only members can use it. | `supabase/functions/films/` |

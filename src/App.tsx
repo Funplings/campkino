@@ -5,6 +5,7 @@ import { NotFound, SiteSearch } from './components';
 import { NAME } from './name';
 import { Invites, Joined, Profile } from './pages/Account';
 import { Colors } from './pages/Colors';
+import { StatsPage } from './pages/Stats';
 import { FilmBoard } from './pages/FilmBoard';
 import { Home } from './pages/Home';
 import { LogFilm } from './pages/LogFilm';
@@ -56,6 +57,7 @@ function Header() {
               <Dropdown.Item onSelect={() => navigate(`/member/${me.id}`)}>My page</Dropdown.Item>
               <Dropdown.Item onSelect={() => navigate('/profile')}>Edit profile</Dropdown.Item>
               {!demo && <Dropdown.Item onSelect={() => navigate('/invite')}>Invite friends</Dropdown.Item>}
+              {me.owner && !demo && <Dropdown.Item onSelect={() => navigate('/stats')}>Stats</Dropdown.Item>}
               {me.owner && <Dropdown.Item onSelect={() => navigate('/dev/colors')}>Colors</Dropdown.Item>}
               <Dropdown.Separator />
               {demo ? (
@@ -104,6 +106,7 @@ export function App() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/invite" element={<Invites />} />
           <Route path="/join/:code" element={<Joined />} />
+          <Route path="/stats" element={<StatsPage />} />
           <Route path="/dev/colors" element={<Colors />} />
           <Route path="/search" element={<Search />} />
           <Route path="*" element={<NotFound what="This page" />} />

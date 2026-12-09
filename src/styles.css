@@ -157,3 +157,10 @@ form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
 .search-hint { color: var(--tui-color-fg-secondary); }
 .site-search .tui-combobox { width: 100%; max-width: none; }
 .site-search .tui-combobox__icon { display: none; }
+
+/* Stats: one number per tile. Text inks only. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--tui-spacing-sm); margin: 0; padding: 0; list-style: none; }
+.tile { display: flex; flex-direction: column; gap: 2px; padding: var(--tui-spacing-md); border: 1px solid var(--tui-color-divider); border-radius: 8px; }
+.tile__label { font-size: var(--text-small); color: var(--tui-color-fg-secondary); }
+.tile__value { font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stats-table { --tui-table-font-size: var(--text); font-variant-numeric: tabular-nums; }
