@@ -100,7 +100,7 @@ export function keepColors(scheme: Scheme, look: Look) {
 const scheme = (main: Scheme['main'], strength: number): Scheme => ({ ...PLAIN, main, strength });
 
 export const PRESETS: Record<string, Scheme> = {
-  'Club Kino': SITE,
+  'Camp Kino': SITE,
   'Tangible blue': PLAIN,
   'Old paperback': scheme({ accent: '#9c3a1f', second: '#6d5c3d', paper: '#e6d3ad' }, 0.6),
   'Night screening': scheme({ accent: '#d8951a', second: '#5b6f96', paper: '#27406f' }, 0.6),

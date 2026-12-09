@@ -1,6 +1,6 @@
-# Club Kino
+# Camp Kino
 
-Club Kino is a small forum for film fans. Conversation comes first: members start discussions about films, reply to each other, and keep a private diary of the films that they saw. The site has no votes, no star ratings, and no follower counts.
+Camp Kino is a small forum for film fans. Conversation comes first: members start discussions about films, reply to each other, and keep a private diary of the films that they saw. The site has no votes, no star ratings, and no follower counts.
 
 The site is for invited friends only. Each discussion belongs to one film.
 
