@@ -23,7 +23,7 @@ const sql = (text) => execFileSync('docker', ['exec', '-i', 'supabase_db_betterb
 
 const run = randomUUID().slice(0, 8);
 const address = (who) => `${who}-${run}@example.test`;
-const TABLES = ['members', 'films', 'threads', 'thread_films', 'posts', 'viewings', 'private_notes', 'talk_flags', 'invites'];
+const TABLES = ['members', 'films', 'threads', 'thread_films', 'posts', 'viewings', 'private_notes', 'talk_flags', 'invites', 'invite_links'];
 
 /** Signs in the way that a person does: with the one-time token from the email. */
 async function signIn(who) {
@@ -179,6 +179,8 @@ test('Profiles: you change only yours, and you cannot make yourself the owner', 
   no(await bob.from('members').update({ bio: 'x' }).eq('id', alice.id).select(), 'change Alice');
   no(await bob.from('members').update({ owner: true }).eq('id', bob.id).select(), 'become owner');
   no(await bob.from('members').update({ active: true }).eq('id', bob.id).select(), 'become active');
+  no(await bob.from('members').update({ invite_limit: 99 }).eq('id', bob.id).select(), 'raise the invite limit');
+  no(await bob.from('members').update({ invited_by: null }).eq('id', bob.id).select(), 'change who invited');
   no(await bob.from('members').insert({ id: carol.id, name: 'x' }).select(), 'make a member');
   no(await bob.from('members').delete().eq('id', alice.id).select(), 'delete Alice');
   assert.ok((await bob.rpc('join_site', { name: 'Bob again' })).error);
@@ -190,6 +192,70 @@ test('Only the owner sees and makes invites', async () => {
   ok(await alice.from('invites').insert({ email: address('pal') }).select());
   no(await alice.from('invites').insert({ email: address('pal2'), owner: true }).select(), 'make another owner');
   assert.ok(ok(await alice.from('invites').select()).some((i) => i.email === address('pal')));
+});
+
+/** Signs up the way that the sign-in form does, with the code from an invite link. */
+async function signUpWithLink(who, code) {
+  return anon.auth.signInWithOtp({ email: address(who), options: { data: { invite: code } } });
+}
+
+test('Invite links: a member makes up to 3, an owner makes more', async () => {
+  no(await carol.rpc('make_invite_links', { how_many: 1 }), 'a non-member makes a link');
+  assert.equal(ok(await bob.rpc('make_invite_links', { how_many: 3 })).length, 3);
+  assert.ok((await bob.rpc('make_invite_links', { how_many: 1 })).error, 'a fourth link');
+  assert.equal(ok(await alice.rpc('make_invite_links', { how_many: 10 })).length, 10);
+  assert.ok((await alice.rpc('make_invite_links', { how_many: 50 })).error, 'too many at once');
+});
+
+test('Invite links: you see only your own, and you cannot make or change them by hand', async () => {
+  const mine = ok(await bob.from('invite_links').select());
+  assert.ok(mine.length === 3 && mine.every((l) => l.made_by === bob.id));
+  no(await bob.from('invite_links').insert({ made_by: bob.id }).select(), 'make a link by hand');
+  no(await bob.from('invite_links').update({ expires_at: '2100-01-01' }).eq('code', mine[0].code).select(), 'make a link last longer');
+  no(await bob.from('invite_links').update({ used_at: null }).eq('made_by', alice.id).select(), 'open a used link');
+  no(await carol.from('invite_links').select(), 'a non-member reads links');
+  // Taking back an unused link gives the place back.
+  ok(await bob.from('invite_links').delete().eq('code', mine[0].code).select());
+  ok(await bob.rpc('make_invite_links', { how_many: 1 }));
+});
+
+test('An invite link lets one person join, and records who invited them', async () => {
+  const link = ok(await alice.rpc('make_invite_links', { how_many: 1 }))[0];
+  assert.equal((await signUpWithLink('dave', link.code)).error, null);
+  const dave = await signIn('dave');
+  ok(await dave.rpc('join_site', { name: `Dave ${run}`, code: link.code }));
+  assert.equal(ok(await dave.from('members').select('invited_by').eq('id', dave.id).single()).invited_by, alice.id);
+  const used = ok(await alice.from('invite_links').select().eq('code', link.code).single());
+  assert.ok(used.used_by === dave.id && used.used_at);
+  // The same link does not work again.
+  assert.ok((await signUpWithLink('erin', link.code)).error, 'a used link makes an account');
+  assert.equal(sql(`select count(*) from auth.users where email = '${address('erin')}'`), '0');
+});
+
+test('A link that is old, unknown, or from a member who was shut out does not work', async () => {
+  assert.ok((await signUpWithLink('frank', 'not-a-code')).error, 'an unknown code');
+  const [old, shut] = ok(await alice.rpc('make_invite_links', { how_many: 2 }));
+  sql(`update public.invite_links set expires_at = now() - interval '1 minute' where code = '${old.code}'`);
+  assert.ok((await signUpWithLink('frank', old.code)).error, 'an old link');
+  sql(`update public.members set active = false where id = '${alice.id}'`);
+  assert.ok((await signUpWithLink('frank', shut.code)).error, 'a link from a member who was shut out');
+  sql(`update public.members set active = true where id = '${alice.id}'`);
+  assert.equal(sql(`select count(*) from auth.users where email = '${address('frank')}'`), '0');
+});
+
+test('A Google account needs an invite link to join', async () => {
+  // Google checked the address, so the account is made. Joining still needs an invite.
+  // Supabase's admin tools mark every account as email, so this makes the account the way that Google sign-in does.
+  sql(`insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+         created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change)
+       values ('00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', '${address('gus')}', now(),
+         '{"provider":"google","providers":["google"]}', '{}', now(), now(), '', '', '', '')`);
+  const gus = await signIn('gus');
+  assert.ok((await gus.rpc('join_site', { name: `Gus ${run}` })).error, 'join without an invite');
+  assert.ok((await gus.rpc('join_site', { name: `Gus ${run}`, code: 'not-a-code' })).error, 'join with an unknown code');
+  for (const t of TABLES) no(await gus.from(t).select(), `Google account without an invite reads ${t}`);
+  const link = ok(await alice.rpc('make_invite_links', { how_many: 1 }))[0];
+  ok(await gus.rpc('join_site', { name: `Gus ${run}`, code: link.code }));
 });
 
 test('A reply answers a post in the same thread', async () => {

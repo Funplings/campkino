@@ -11,6 +11,7 @@ import { HashRouter } from 'react-router-dom';
 import { App } from './App';
 import { applyColors } from './colors';
 import { Gate } from './Gate';
+import { Visits } from './Visits';
 
 // Written out, so that the build leaves the sample data out of the real site.
 const Site = import.meta.env.MODE === 'demo' ? lazy(() => import('./Demo').then((m) => ({ default: m.Demo }))) : Gate;
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')!).render(
       <ToastProvider placement="bottom" duration={6000}>
         <HashRouter>
           <Suspense><Site><App /></Site></Suspense>
+          {import.meta.env.MODE !== 'demo' && <Visits />}
         </HashRouter>
       </ToastProvider>
     </QueryClientProvider>

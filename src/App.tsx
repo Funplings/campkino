@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { NotFound, SiteSearch } from './components';
 import { NAME } from './name';
-import { Invites, Profile } from './pages/Account';
+import { Invites, Joined, Profile } from './pages/Account';
 import { Colors } from './pages/Colors';
 import { FilmBoard } from './pages/FilmBoard';
 import { Home } from './pages/Home';
@@ -55,7 +55,7 @@ function Header() {
               <Dropdown.Header>{me.name}</Dropdown.Header>
               <Dropdown.Item onSelect={() => navigate(`/member/${me.id}`)}>My page</Dropdown.Item>
               <Dropdown.Item onSelect={() => navigate('/profile')}>Edit profile</Dropdown.Item>
-              {me.owner && !demo && <Dropdown.Item onSelect={() => navigate('/invite')}>Invite friends</Dropdown.Item>}
+              {!demo && <Dropdown.Item onSelect={() => navigate('/invite')}>Invite friends</Dropdown.Item>}
               {me.owner && <Dropdown.Item onSelect={() => navigate('/dev/colors')}>Colors</Dropdown.Item>}
               <Dropdown.Separator />
               {demo ? (
@@ -103,6 +103,7 @@ export function App() {
           <Route path="/member/:id" element={<MemberPage />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/invite" element={<Invites />} />
+          <Route path="/join/:code" element={<Joined />} />
           <Route path="/dev/colors" element={<Colors />} />
           <Route path="/search" element={<Search />} />
           <Route path="*" element={<NotFound what="This page" />} />

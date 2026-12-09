@@ -3,9 +3,13 @@ import type { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useTitle } from './components';
+import { forgetInviteCode, inviteCode, keepInviteCode } from './invite';
 import { EMAIL, nameTaken } from './pages/Account';
 import { StoreProvider } from './store';
+import { NAME } from './name';
 import { must, supabase, SUPABASE_KEY, SUPABASE_URL } from './supabase';
+
+keepInviteCode();
 
 // When sign-in fails, Supabase says why in the address.
 const failure = new URLSearchParams(location.search.slice(1) + '&' + location.hash.replace(/^#\/?\??/, ''));
@@ -78,11 +82,12 @@ function SignIn() {
     const to = email.trim();
     if (!EMAIL.test(to)) { setError('Enter your email address.'); return; }
     setBusy(true);
-    const { error: failed } = await supabase.auth.signInWithOtp({ email: to, options: { emailRedirectTo: location.origin } });
+    const invite = inviteCode();
+    const { error: failed } = await supabase.auth.signInWithOtp({ email: to, options: { emailRedirectTo: location.origin, data: invite ? { invite } : undefined } });
     setBusy(false);
     if (!failed) setSentTo(to);
     else if (failed.status === 429) setError('Wait a few minutes, then try again.');
-    else if (/saving new user/i.test(failed.message)) setError('This address has no invite.');
+    else if (/saving new user/i.test(failed.message)) setError(invite ? 'This invite link is used or too old. Ask your friend for a new one.' : 'This address has no invite.');
     else setError('The link was not sent. Try again.');
   };
 
@@ -95,7 +100,8 @@ function SignIn() {
     );
   }
   return (
-    <Page title="Sign in">
+    <Page title={inviteCode() ? 'You have an invite' : 'Sign in'}>
+      {inviteCode() && <p>Sign in to join {NAME}. Then choose your name.</p>}
       {notice && <p role="alert" className="notice">{notice}</p>}
       {google && <>
         <div><Button theme="primary" label="Continue with Google" loading={leaving} onClick={() => void withGoogle()} /></div>
@@ -124,11 +130,15 @@ function Welcome() {
     if (!name.trim()) { setError('Enter a name.'); return; }
     setBusy(true);
     try {
-      await must(supabase.rpc('join_site', { name: name.trim() }));
+      await must(supabase.rpc('join_site', { name: name.trim(), code: inviteCode() }));
+      forgetInviteCode();
       await cache.refetchQueries();
     } catch (x) {
       const text = (x as { message?: string }).message ?? '';
-      setError(nameTaken(x) ? 'Someone has this name. Choose another.' : /no invite/.test(text) ? 'Your address has no invite.' : 'You did not join. Try again.');
+      setError(nameTaken(x) ? 'Someone has this name. Choose another.'
+        : /link does not work/.test(text) ? 'This invite link is used or too old. Ask your friend for a new one.'
+        : /no invite/.test(text) ? 'You need an invite to join. Open the invite link from your friend, or ask for one.'
+        : 'You did not join. Try again.');
       setBusy(false);
     }
   };
