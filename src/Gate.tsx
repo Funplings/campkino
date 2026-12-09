@@ -5,10 +5,25 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useTitle } from './components';
 import { EMAIL, nameTaken } from './pages/Account';
 import { StoreProvider } from './store';
-import { must, supabase } from './supabase';
+import { must, supabase, SUPABASE_KEY, SUPABASE_URL } from './supabase';
 
-// When a link from an email does not work, Supabase says so in the address.
-const badLink = /error_code=/.test(location.search + location.hash);
+// When sign-in fails, Supabase says why in the address.
+const failure = new URLSearchParams(location.search.slice(1) + '&' + location.hash.replace(/^#\/?\??/, ''));
+const badLink = failure.has('error');
+const firstError = !badLink ? ''
+  : /saving new user/i.test(failure.get('error_description') ?? '') ? 'This Google account has no invite. Use the email address that got the invite.'
+  : failure.get('error_code') === 'otp_expired' ? 'That link does not work any more. Get a new one.'
+  : 'You did not sign in. Try again.';
+
+/** True when Google sign-in is on in Supabase (Authentication → Sign In / Providers). */
+async function googleIsOn() {
+  try {
+    const answer = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } });
+    return answer.ok && (await answer.json()).external?.google === true;
+  } catch {
+    return false;
+  }
+}
 
 /** Only members get past this. */
 export function Gate({ children }: { children: ReactNode }) {
@@ -43,9 +58,20 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
 
 function SignIn() {
   const [email, setEmail] = useState('');
-  const [error, setError] = useState(badLink ? 'That link does not work any more. Get a new one.' : '');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState(firstError);
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState('');
+  const [google, setGoogle] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  useEffect(() => { void googleIsOn().then(setGoogle); }, []);
+
+  const withGoogle = async () => {
+    setLeaving(true);
+    const { error: failed } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
+    if (failed) { setLeaving(false); setNotice('Google sign-in did not start. Try again.'); }
+  };
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
@@ -70,13 +96,18 @@ function SignIn() {
   }
   return (
     <Page title="Sign in">
+      {notice && <p role="alert" className="notice">{notice}</p>}
+      {google && <>
+        <div><Button theme="primary" label="Continue with Google" loading={leaving} onClick={() => void withGoogle()} /></div>
+        <p className="or" aria-hidden="true">or</p>
+      </>}
       <form className="stack" onSubmit={send} noValidate>
         <Field error={!!error}>
           <Field.Label>Email address</Field.Label>
-          <Field.Control><TextInput type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} /></Field.Control>
+          <Field.Control><TextInput type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); setNotice(''); }} /></Field.Control>
           {error && <Field.Error>{error}</Field.Error>}
         </Field>
-        <div><Button type="submit" theme="primary" label="Email me a link" loading={busy} /></div>
+        <div><Button type="submit" theme="primary" variant={google ? 'outline' : undefined} label="Email me a link" loading={busy} /></div>
       </form>
     </Page>
   );

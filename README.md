@@ -14,7 +14,7 @@ flowchart LR
     App["React app<br/>(static files from Vercel)"]
   end
   subgraph Supabase
-    Auth["Auth<br/>email sign-in links"]
+    Auth["Auth<br/>email links and Google"]
     DB[("Postgres<br/>tables + row rules")]
     Films["Edge function: films"]
   end
@@ -33,7 +33,7 @@ flowchart LR
 |---|---|---|
 | Front end | React 19, TypeScript, Vite, React Router (hash URLs), TanStack Query, and the [Tangible](https://design.tangible.one/) component library | `src/` |
 | Hosting | Vercel builds `npm run build` on each push to `main` and serves the `dist/` folder | Vercel project |
-| Sign-in | Supabase Auth sends a sign-in link by email. There are no passwords. Only invited email addresses can join. | `src/Gate.tsx` |
+| Sign-in | Supabase Auth sends a sign-in link by email, or people sign in with Google. There are no passwords. Only invited email addresses can join: a Google account must use the invited address. The Google button shows only when Google is on in Supabase. | `src/Gate.tsx` |
 | Database | Postgres in Supabase. Each table has row-level security rules. | `supabase/migrations/` |
 | Film service | A Supabase Edge Function. It searches TMDB and saves a copy of each film. It keeps the TMDB token out of the browser, and only members can use it. | `supabase/functions/films/` |
 | Film data | [TMDB](https://www.themoviedb.org/) supplies titles, years, directors and posters. The site keeps TMDB data for a maximum of 6 months, as TMDB's terms require. | |
@@ -115,6 +115,7 @@ npm test
 - **Front end:** push to `main`. Vercel builds and publishes it. Vercel needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY`. Both are public values: every visitor's browser receives them.
 - **Database:** add a new file to `supabase/migrations/`, test it locally, then apply it to the Supabase project.
 - **Film service:** deploy `supabase/functions/films`, and set `TMDB_READ_TOKEN` as a Supabase secret.
-- **Sign-in:** in Supabase, under Authentication → URL Configuration, the Site URL and the Redirect URLs must include the Vercel address.
+- **Sign-in:** in Supabase, under Authentication → URL Configuration, the Site URL and the Redirect URLs must include the site address (`https://campkino.com`).
+- **Google sign-in:** in Google Cloud, make an OAuth client (type "Web application") with the redirect URI `https://dzdgmgifjnflohzeeaky.supabase.co/auth/v1/callback`. Put its client ID and secret in Supabase, under Authentication → Sign In / Providers → Google.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.

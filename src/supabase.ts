@@ -4,7 +4,9 @@ import { createClient } from '@supabase/supabase-js';
 export const DEMO = import.meta.env.MODE === 'demo';
 
 // Both values are public by design. The database rules decide what each person can see.
-export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL ?? 'http://localhost', import.meta.env.VITE_SUPABASE_KEY ?? 'none', {
+export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL ?? 'http://localhost';
+export const SUPABASE_KEY: string = import.meta.env.VITE_SUPABASE_KEY ?? 'none';
+export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { flowType: 'pkce' },
 });
 

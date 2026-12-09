@@ -36,6 +36,9 @@ a { color: var(--tui-theme-primary-strong); text-underline-offset: 0.2em; }
 .grow { flex: 1 1 260px; }
 .title-row { display: flex; flex-wrap: wrap; gap: var(--tui-spacing-sm); align-items: center; justify-content: space-between; }
 .form { max-width: 640px; }
+.or { display: flex; align-items: center; gap: var(--tui-spacing-sm); max-width: 320px; color: var(--tui-color-fg-secondary); font-size: var(--text-small); margin: 0; }
+.notice { margin: 0; color: var(--tui-theme-danger-strong); }
+.or::before, .or::after { content: ''; flex: 1; border-top: 1px solid currentColor; opacity: 0.4; }
 
 .list { margin: 0; padding: 0; list-style: none; }
 .list > li { padding-block: var(--tui-spacing-sm); border-top: 1px solid var(--tui-color-divider); }
