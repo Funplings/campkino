@@ -1,0 +1,172 @@
+/*
+ * The poster's width in a row is a local property. Every colour, space and
+ * radius is a --tui-* token.
+ */
+.film-card {
+  --film-card-row-poster: 48px;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tui-spacing-xs);
+  min-inline-size: 0;
+  color: var(--tui-color-fg);
+}
+
+.film-card__poster {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border: var(--tui-border-width) solid var(--tui-color-border);
+  border-radius: var(--tui-radius-md);
+  background: var(--tui-color-bg-muted);
+  color: var(--tui-color-fg-muted);
+}
+
+.film-card__poster img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.film-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tui-spacing-xxs);
+  min-inline-size: 0;
+  line-height: var(--tui-typography-line-height);
+}
+
+.film-card__title {
+  /* A target of its own size (WCAG 2.5.8), whatever the stretched part reaches */
+  display: inline-block;
+  min-block-size: 24px;
+  color: inherit;
+  font-size: var(--tui-typography-size-sm);
+  font-weight: var(--tui-typography-weight-semibold);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* The one link covers the card; the ring goes round the card with it */
+.film-card__title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--tui-radius-md);
+}
+
+.film-card__title:hover {
+  text-decoration: underline;
+}
+
+.film-card__title:focus-visible {
+  outline: none;
+}
+
+.film-card__title:focus-visible::after {
+  outline: var(--tui-focus-ring-width) solid var(--tui-color-focus-ring);
+  outline-offset: var(--tui-focus-ring-offset);
+}
+
+.film-card__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--tui-spacing-sm);
+  color: var(--tui-color-fg-muted);
+  font-size: var(--tui-typography-size-xs);
+}
+
+.film-card__score {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tui-spacing-xxs);
+  color: var(--tui-color-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Over the poster's corner in a grid: the icon alone, opening into its word
+ * when the card is hovered or focused. It sits above the stretched link, so
+ * clicks pass through it. The chip's own gap goes; the word brings its space
+ * with it, so the closed mark is centred on its icon.
+ */
+.film-card__mark {
+  position: absolute;
+  gap: 0;
+  pointer-events: none;
+  inset-block-start: var(--tui-spacing-xs);
+  inset-inline-start: var(--tui-spacing-xs);
+}
+
+.film-card[data-layout='row'] {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--tui-spacing-sm);
+}
+
+.film-card[data-layout='row'] .film-card__poster {
+  flex: none;
+  inline-size: var(--film-card-row-poster);
+  border-radius: var(--tui-radius-sm);
+}
+
+.film-card[data-layout='row'] .film-card__body {
+  flex: 1;
+}
+
+/* At the row's end, in the flow */
+.film-card[data-layout='row'] .film-card__mark {
+  position: static;
+  flex: none;
+  pointer-events: auto;
+}
+
+/* 0fr to 1fr: the word's own width, animated, without measuring it */
+.film-card__mark-label {
+  display: grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns var(--tui-motion-duration) var(--tui-motion-timing);
+}
+
+/* Still in the page for screen readers when closed: only clipped */
+.film-card__mark-label > span {
+  min-inline-size: 0;
+  overflow: hidden;
+  padding-inline-start: 0;
+  white-space: nowrap;
+  transition: padding var(--tui-motion-duration) var(--tui-motion-timing);
+}
+
+.film-card:hover .film-card__mark-label,
+.film-card:focus-within .film-card__mark-label,
+.film-card[data-layout='row'] .film-card__mark-label {
+  grid-template-columns: 1fr;
+}
+
+.film-card:hover .film-card__mark-label > span,
+.film-card:focus-within .film-card__mark-label > span,
+.film-card[data-layout='row'] .film-card__mark-label > span {
+  padding-inline-start: var(--tui-spacing-xxs);
+}
+
+/* No hover to open it with: the word stays */
+@media (hover: none) {
+  .film-card__mark-label {
+    grid-template-columns: 1fr;
+  }
+
+  .film-card__mark-label > span {
+    padding-inline-start: var(--tui-spacing-xxs);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film-card__mark-label,
+  .film-card__mark-label > span {
+    transition: none;
+  }
+}

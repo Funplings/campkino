@@ -7,6 +7,7 @@ import { Invites, Joined, Profile } from './pages/Account';
 import { Colors } from './pages/Colors';
 import { StatsPage } from './pages/Stats';
 import { FilmBoard } from './pages/FilmBoard';
+import { Films } from './pages/Films';
 import { Home } from './pages/Home';
 import { LogFilm } from './pages/LogFilm';
 import { MemberPage } from './pages/Member';
@@ -39,6 +40,7 @@ function Header() {
         <NavLink to="/" className="brand">{NAME}</NavLink>
         <nav aria-label="Main" className="nav">
           <NavLink to="/" end>Discussions</NavLink>
+          <NavLink to="/films">Films</NavLink>
           <NavLink to="/watched">Films watched</NavLink>
         </nav>
         <div className="header__search">
@@ -101,6 +103,7 @@ export function App() {
           <Route path="/tmdb/:id" element={<OpenFilm />} />
           <Route path="/discussion/:id" element={<ThreadPage />} />
           <Route path="/new" element={<NewThread />} />
+          <Route path="/films" element={<Films />} />
           <Route path="/watched" element={<Watched />} />
           <Route path="/member/:id" element={<MemberPage />} />
           <Route path="/profile" element={<Profile />} />

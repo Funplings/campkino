@@ -35,6 +35,8 @@ async function rows(table: string, columns: string, where: Record<string, string
 const toFilm = (r: any): Film => ({
   id: r.id, title: r.title, year: r.year, director: r.director ?? undefined, poster: r.poster ?? undefined,
   tmdbId: r.tmdb_id ?? undefined, tmdbAt: r.tmdb_at ? Date.parse(r.tmdb_at) : undefined,
+  genres: r.genres ?? undefined, country: r.country ?? undefined, language: r.language ?? undefined,
+  runtime: r.runtime ?? undefined, cast: r.top_cast ?? undefined,
 });
 const toLog = (r: any): Log => {
   const mine = [r.private_notes ?? []].flat()[0];
@@ -71,7 +73,7 @@ export type Where = { film_id: string } | { member_id: string };
 export type Actions = {
   addFilm: (title: string, year: number) => Promise<string>;
   addTmdbFilm: (tmdbId: number) => Promise<string>;
-  /** Adds the director and poster. */
+  /** Adds the director, poster, genres, country, language, runtime and cast. */
   addDetails: (filmId: string) => Promise<unknown>;
   saveLog: (input: { id?: string; filmId: string; date: string; note: string; tags: string[] }, wantsToTalk: boolean) => Promise<void>;
   toggleFlag: (filmId: string) => Promise<void>;

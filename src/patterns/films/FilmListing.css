@@ -1,0 +1,168 @@
+/*
+ * The listing's structural numbers are local properties, not theme values.
+ * Every colour, space and radius is a --tui-* token.
+ */
+.film-listing {
+  /* The narrowest a card gets before the grid drops a column */
+  --film-listing-card: 9rem;
+  /* The filters' column beside the grid */
+  --film-listing-filters: 17rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--tui-spacing-md);
+}
+
+.film-listing__title {
+  margin: 0;
+  font-size: var(--tui-typography-size-xl);
+  font-weight: var(--tui-typography-weight-semibold);
+}
+
+/* Search takes the room; Filters and Sort keep their own width and wrap under it when there's none */
+.film-listing__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tui-spacing-sm);
+}
+
+.film-listing__search {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.film-listing__sort {
+  display: flex;
+  align-items: center;
+  gap: var(--tui-spacing-xs);
+  margin-inline-start: auto;
+}
+
+.film-listing__sort-label {
+  color: var(--tui-color-fg-secondary);
+  font-size: var(--tui-typography-size-sm);
+}
+
+.film-listing__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--tui-spacing-xl);
+}
+
+.film-listing__body:has(.film-listing__filters) {
+  grid-template-columns: var(--film-listing-filters) minmax(0, 1fr);
+}
+
+/* Stays in reach while the grid scrolls. On a short screen it scrolls within itself, so its last field is never out of reach. */
+.film-listing__filters {
+  position: sticky;
+  inset-block-start: var(--tui-spacing-lg);
+  max-block-size: calc(100dvh - 2 * var(--tui-spacing-lg));
+  overflow-y: auto;
+}
+
+.film-listing__filters-title {
+  margin: 0;
+  font-size: var(--tui-typography-size-md);
+  font-weight: var(--tui-typography-weight-semibold);
+}
+
+.film-filters {
+  display: flex;
+  flex-direction: column;
+  /* Closer than labelled fields would sit: there's no label between them */
+  gap: var(--tui-spacing-sm);
+}
+
+.film-listing__results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tui-spacing-md);
+  min-inline-size: 0;
+}
+
+.film-listing__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tui-spacing-xs) var(--tui-spacing-md);
+  min-block-size: 2rem;
+}
+
+/* Takes focus when the control that was pressed is gone */
+.film-listing__count:focus-visible {
+  outline: var(--tui-focus-ring-width) solid var(--tui-color-focus-ring);
+  outline-offset: var(--tui-focus-ring-offset);
+  border-radius: var(--tui-radius-sm);
+}
+
+.film-listing__count {
+  margin: 0;
+  color: var(--tui-color-fg-secondary);
+  font-size: var(--tui-typography-size-sm);
+}
+
+.film-listing__active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tui-spacing-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.film-listing__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--film-listing-card), 1fr));
+  gap: var(--tui-spacing-lg) var(--tui-spacing-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.film-listing__placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tui-spacing-xs);
+}
+
+.tui-interface .film-listing__placeholder-poster {
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--tui-radius-md);
+}
+
+.tui-interface .film-listing__placeholder-meta {
+  inline-size: 40%;
+}
+
+.film-listing__more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tui-spacing-xs);
+  color: var(--tui-color-fg-secondary);
+  font-size: var(--tui-typography-size-sm);
+}
+
+.film-listing__more p {
+  margin: 0;
+}
+
+/* The drawer: its fields scroll between a fixed title and a fixed foot */
+.film-listing__drawer-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: var(--tui-spacing-md);
+}
+
+.film-listing__drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tui-spacing-xs);
+}

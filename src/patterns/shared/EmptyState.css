@@ -1,0 +1,33 @@
+.empty-state {
+  --empty-state-measure: 420px;
+  --empty-state-pad-block: calc(var(--tui-spacing-base) * 14); /* 56px at the 4px base */
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tui-spacing-md);
+  padding: var(--empty-state-pad-block) var(--tui-spacing-lg);
+  text-align: center;
+  white-space: normal;
+}
+
+.empty-state__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tui-spacing-xxs);
+  max-inline-size: var(--empty-state-measure);
+  line-height: var(--tui-typography-line-height);
+}
+
+.empty-state__title {
+  margin: 0;
+  color: var(--tui-color-fg);
+  font-size: var(--tui-typography-size-md);
+  font-weight: var(--tui-typography-weight-semibold);
+}
+
+.empty-state__description {
+  margin: 0;
+  color: var(--tui-color-fg-muted);
+  font-size: var(--tui-typography-size-sm);
+}

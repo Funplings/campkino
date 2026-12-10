@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { NAME } from './name';
 import { ago, cleanTags, dateTime, sameFilm, useStore } from './store';
 import { posterUrl, useTmdbSearch } from './tmdb';
-import type { Film, Thread } from './types';
+import { needsDetails, type Film, type Thread } from './types';
 
 export function useTitle(title: string) {
   useEffect(() => { document.title = `${title} · ${NAME}`; }, [title]);
@@ -248,7 +248,7 @@ const asked = new Set<string>();
 /** Looks up the posters and directors that we do not have yet. */
 export function useDetails(ids: string[]) {
   const { film, addDetails } = useStore();
-  const need = [...new Set(ids)].filter((id) => { const f = film(id); return f && !f.tmdbAt; }).join();
+  const need = [...new Set(ids)].filter((id) => { const f = film(id); return f && needsDetails(f); }).join();
   useEffect(() => {
     for (const id of need.split(',')) {
       if (!id || asked.has(id)) continue;
@@ -256,6 +256,28 @@ export function useDetails(ids: string[]) {
       // A film that fails stays on the list, so that we do not ask again and again. Pages work without posters.
       addDetails(id).then(() => asked.delete(id), () => undefined);
     }
+  }, [need]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/**
+ * Looks up the details that these films lack, one film at a time, while the page is open.
+ * The Films page uses it so that its filters cover films added before we kept genres and the rest.
+ */
+export function useAllDetails(ids: string[]) {
+  const { film, addDetails } = useStore();
+  const need = ids.filter((id) => { const f = film(id); return f && needsDetails(f) && !asked.has(id); }).join();
+  useEffect(() => {
+    let stop = false;
+    void (async () => {
+      for (const id of need.split(',')) {
+        if (stop) return;
+        if (!id || asked.has(id)) continue;
+        // Asked once per visit, even when it works: TMDB may have nothing more to give, and asking again would never end.
+        asked.add(id);
+        await addDetails(id).catch(() => undefined);
+      }
+    })();
+    return () => { stop = true; };
   }, [need]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 

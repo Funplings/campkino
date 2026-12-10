@@ -30,6 +30,12 @@ function load(): Data {
   return makeSeed();
 }
 
+/** The film service's genres, country, language, runtime and cast, as a Film has them. */
+const facts = (t: any): Partial<Film> => ({
+  genres: t.genres ?? undefined, country: t.country ?? undefined, language: t.language ?? undefined,
+  runtime: t.runtime ?? undefined, cast: t.top_cast ?? undefined,
+});
+
 function withFilm(d: Data, title: string, year: number): [Data, Film] {
   const key = title.trim().toLowerCase();
   const hit = d.films.find((f) => f.title.toLowerCase() === key && f.year === year);
@@ -62,14 +68,14 @@ export function Demo({ children }: { children: ReactNode }) {
         const known = data.films.find((f) => f.tmdbId === tmdbId);
         if (known) return known.id;
         const t = await filmService<any>({ tmdbId });
-        const f: Film = { id: `film-${uid()}`, title: t.title, year: t.year, tmdbId, director: t.director ?? undefined, poster: t.poster ?? undefined, tmdbAt: Date.now() };
+        const f: Film = { id: `film-${uid()}`, title: t.title, year: t.year, tmdbId, director: t.director ?? undefined, poster: t.poster ?? undefined, tmdbAt: Date.now(), ...facts(t) };
         setData((d) => ({ ...d, films: [...d.films, f] }));
         return f.id;
       },
       addDetails: async (filmId) => {
         const f = data.films.find((x) => x.id === filmId)!;
         const t = await filmService<any>(f.tmdbId ? { tmdbId: f.tmdbId } : { title: f.title, year: f.year });
-        setData((d) => ({ ...d, films: d.films.map((x) => (x.id === filmId ? { ...x, tmdbId: t.tmdb_id, director: x.director ?? t.director ?? undefined, poster: t.poster ?? undefined, tmdbAt: Date.now() } : x)) }));
+        setData((d) => ({ ...d, films: d.films.map((x) => (x.id === filmId ? { ...x, tmdbId: t.tmdb_id, director: x.director ?? t.director ?? undefined, poster: t.poster ?? undefined, tmdbAt: Date.now(), ...facts(t) } : x)) }));
       },
       saveLog: async (input, wantsToTalk) => setData((d) => {
         const log: Log = { id: input.id ?? uid(), memberId: me.id, filmId: input.filmId, date: input.date, note: input.note.trim(), tags: input.tags };

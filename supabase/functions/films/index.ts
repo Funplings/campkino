@@ -3,7 +3,8 @@
  * The film service. It keeps the TMDB token out of the browser, and only members can use it.
  *   { search: "cure 1997" }  films that match
  *   { tmdbId: 36095 }        our copy of this TMDB film. Adds it if it is new.
- *   { filmId: "..." }        our copy of this film, with the director and poster when TMDB has them
+ *   { filmId: "..." }        our copy of this film, with the director, poster, genres, country, language,
+ *                            runtime and top cast when TMDB has them
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { tmdbWith } from './tmdb.ts';
@@ -29,7 +30,10 @@ async function isMember(req: Request) {
   return res.ok && (await res.json()).length === 1;
 }
 
-const fresh = (f: any) => f.tmdb_at && Date.now() - Date.parse(f.tmdb_at) < FRESH;
+/** A film copied from TMDB before genres were kept is not fresh: it has more to copy. */
+const fresh = (f: any) => f.tmdb_at && Date.now() - Date.parse(f.tmdb_at) < FRESH && (!f.tmdb_id || f.genres !== null);
+/** What we copy from TMDB onto a film we have. Our own title and year stay as they are. */
+const copied = ({ title: _t, year: _y, ...d }: any) => d;
 
 async function one(query: PromiseLike<{ data: any; error: any }>) {
   const { data, error } = await query;
@@ -60,13 +64,12 @@ async function openFilm(id: string) {
   if (!f || fresh(f)) return f;
   if (f.tmdb_id) {
     const d = await tmdb.details(f.tmdb_id);
-    // Our own title and year stay as they are.
-    return d ? change(id, { director: d.director, poster: d.poster, tmdb_at: d.tmdb_at }) : f;
+    return d ? change(id, copied(d)) : f;
   }
   const hit = await tmdb.match(f.title, f.year);
   const d = hit && !(await byTmdb(hit)) ? await tmdb.details(hit) : null;
   return change(id, d
-    ? { director: d.director, poster: d.poster, tmdb_id: d.tmdb_id, tmdb_at: d.tmdb_at }
+    ? copied(d)
     : { tmdb_at: new Date().toISOString() });
 }
 

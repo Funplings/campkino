@@ -3,6 +3,23 @@
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 const yearOf = (r: any) => Number((r.release_date ?? '').slice(0, 4));
 
+/** "FR" gives "France" and "fr" gives "French". A code that has no name stays as it is. */
+function inWords(code: string, type: 'region' | 'language') {
+  try {
+    return (new Intl.DisplayNames(['en'], { type }).of(type === 'region' ? code.toUpperCase() : code) ?? code).slice(0, 100);
+  } catch {
+    return code;
+  }
+}
+
+/** The film's original language in words. TMDB's own name comes first: it uses codes of its own, such as "cn" for Cantonese. */
+function languageOf(d: any): string | null {
+  const code = d.original_language;
+  if (!code || code === 'xx') return null;
+  const named = (d.spoken_languages ?? []).find((l: any) => l.iso_639_1 === code)?.english_name;
+  return named ? String(named).slice(0, 100) : inWords(code, 'language');
+}
+
 export function tmdbWith(token: string) {
   async function ask(path: string): Promise<any> {
     const res = await fetch(`https://api.themoviedb.org/3${path}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
@@ -38,9 +55,16 @@ export function tmdbWith(token: string) {
     const d = await ask(`/movie/${id}?append_to_response=credits`);
     if (!d || d.adult || d.softcore || !yearOf(d)) return null;
     const directors = (d.credits?.crew ?? []).filter((c: any) => c.job === 'Director').map((c: any) => c.name);
+    const cast = [...(d.credits?.cast ?? [])].sort((a: any, b: any) => a.order - b.order).map((c: any) => c.name as string);
+    const country = d.origin_country?.[0] ?? d.production_countries?.[0]?.iso_3166_1;
     return {
       title: d.title.trim() as string, year: yearOf(d), tmdb_id: d.id as number, tmdb_at: new Date().toISOString(),
       director: (directors.join(', ') || null) as string | null, poster: (d.poster_path || null) as string | null,
+      genres: (d.genres ?? []).map((g: any) => g.name as string).slice(0, 20),
+      country: country ? inWords(country, 'region') : null,
+      language: languageOf(d),
+      runtime: d.runtime > 0 && d.runtime <= 1500 ? (d.runtime as number) : null,
+      top_cast: [...new Set(cast)].slice(0, 10),
     };
   }
 
