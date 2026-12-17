@@ -1,10 +1,10 @@
 .film-board {
-  font: 14px/1.42 system-ui, sans-serif;
+  font: var(--tui-typography-size-md)/1.42 system-ui, sans-serif;
   color: var(--tui-color-fg);
   overflow-wrap: anywhere;
 }
-.film-board :is(h1, h2, strong) { margin: 0; font: bold 16px/1.35 system-ui, sans-serif; }
-.film-board :is(h1, strong) { font-size: 32px; letter-spacing: -.025em; }
+.film-board :is(h1, h2, strong) { margin: 0; font: 650 14px/1.35 system-ui, sans-serif; }
+.film-board :is(h1, strong) { font-size: 21px; letter-spacing: -.025em; }
 .film-board a:not([class*="tui-"]) { color: inherit; }
 .film-summary {
   display: grid;
@@ -32,7 +32,7 @@
   padding-bottom: var(--tui-spacing-xs);
   border-bottom: 1px solid var(--tui-color-border);
 }
-.film-tabs a { font-size: 16px; padding: 9px 12px; border-radius: var(--tui-radius-sm); text-decoration: none; }
+.film-tabs a { font-size: inherit; padding: 8px 10px; border-radius: var(--tui-radius-sm); text-decoration: none; }
 .film-tabs a:hover { background: var(--tui-color-bg-muted); }
 .film-board .film-tabs a[aria-current] {
   background: color-mix(in srgb, var(--tui-theme-primary-base) 13%, transparent);
@@ -64,10 +64,10 @@
 @media (max-width: 600px) {
   .film-summary { grid-template-columns: 26% minmax(0, 1fr); grid-template-rows: auto auto auto; }
   .film-summary:not(:has(.poster)) { grid-template-columns: 0 minmax(0, 1fr); }
-  .film-board h1 { font-size: 24px; }
+  .film-board h1 { font-size: var(--tui-typography-size-xl); }
   .film-actions { grid-column: 2; }
   .film-synopsis { grid-column: 1 / -1; }
-  .film-tabs a { padding: 10px 6px; font-size: 14px; }
+  .film-tabs a { padding: 10px 6px; }
   .film-previews { grid-template-columns: minmax(0, 1fr); }
   .film-credits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

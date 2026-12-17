@@ -36,7 +36,16 @@ export const SITE: Scheme = {
   strength: 0.6,
   fixed: {
     light: { '--tui-theme-primary-base': RED, '--tui-theme-secondary-base': WINE },
-    dark: { ...accentShades(SALMON, 'dark'), '--tui-theme-primary-base': SALMON },
+    dark: {
+      ...accentShades(SALMON, 'dark'),
+      '--tui-theme-primary-base': SALMON,
+      '--tui-color-bg': '#090c12',
+      '--tui-color-bg-surface': '#05070b',
+      '--tui-color-bg-elevated': '#10141b',
+      '--tui-color-bg-muted': '#141820',
+      '--tui-color-border': '#252a33',
+      '--tui-color-border-control': '#5e6572',
+    },
   },
 };
 

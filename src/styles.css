@@ -1,6 +1,19 @@
 /* Layout only. Colors, type sizes and controls come from @tangible/ui tokens. */
-/* Verdana is wide, so body text is small: 13px, and 11px for details such as dates. */
-body { --text: 13px; --text-small: 11px; font-family: Verdana, 'DejaVu Sans', sans-serif; font-size: var(--text); line-height: 1.5; background: var(--tui-color-bg); }
+body.tui-interface {
+  --text: 12px;
+  --text-small: 11px;
+  --tui-typography-size-sm: var(--text);
+  --tui-typography-size-md: 13px;
+  --tui-typography-size-lg: 17px;
+  --tui-typography-size-xl: 19px;
+  font: var(--text)/1.5 Verdana, 'DejaVu Sans', sans-serif;
+  background: var(--tui-color-bg);
+}
+
+/* Prevent mobile Safari from zooming in when a field gets focus. */
+@media (pointer: coarse) {
+  input:not([type=radio], [type=checkbox]), textarea, select { font-size: 16px; }
+}
 p { margin: 0; }
 a { color: var(--tui-theme-primary-strong); text-underline-offset: 0.2em; }
 
@@ -162,7 +175,7 @@ form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--tui-spacing-sm); margin: 0; padding: 0; list-style: none; }
 .tile { display: flex; flex-direction: column; gap: 2px; padding: var(--tui-spacing-md); border: 1px solid var(--tui-color-divider); border-radius: 8px; }
 .tile__label { font-size: var(--text-small); color: var(--tui-color-fg-secondary); }
-.tile__value { font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tile__value { font-size: var(--tui-typography-size-xl); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .stats-table { --tui-table-font-size: var(--text); font-variant-numeric: tabular-nums; }
 
 /* Tangible's sign-in layout, with the Camp Kino wordmark. */
@@ -174,10 +187,10 @@ form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
   padding: clamp(32px, 12vh, 120px) 16px 32px;
   background: var(--tui-color-bg-muted);
   color: var(--tui-color-fg);
-  font: 14px/1.5 system-ui, sans-serif;
+  font: var(--tui-typography-size-md)/1.5 system-ui, sans-serif;
 }
 .auth-column { width: min(100%, 400px); }
-.auth-column .brand { text-align: center; font-size: 28px; }
+.auth-column .brand { text-align: center; font-size: 21px; }
 .auth-card {
   overflow-wrap: anywhere;
   padding: clamp(20px, 6vw, 32px);
@@ -186,7 +199,7 @@ form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
   border-radius: var(--tui-radius-lg);
   box-shadow: var(--tui-shadow-sm);
 }
-.auth-card h1 { font: 650 24px/1.25 system-ui, sans-serif; letter-spacing: -.025em; }
+.auth-card h1 { font: 650 var(--tui-typography-size-lg)/1.25 system-ui, sans-serif; letter-spacing: -.025em; }
 .auth-card .or { max-width: none; }
 .auth-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tui-spacing-md); }
 .auth-form > button[type=submit] { width: 100%; }
