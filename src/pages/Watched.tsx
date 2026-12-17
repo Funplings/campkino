@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { tagLink, useAct, useDetails, useTitle } from '../components';
 import { parseCsv } from '../csv';
-import { cleanTags, useStore } from '../store';
+import { cleanTags, toDate, useStore } from '../store';
 import { posterUrl } from '../tmdb';
-import type { Film } from '../types';
+import type { Film, Log } from '../types';
 
 export function Watched() {
   useTitle('Films watched');
@@ -16,8 +16,14 @@ export function Watched() {
 
   const tag = useSearchParams()[0].get('tag');
   const tags = myTags();
-  // Last seen first. A film that you saw twice shows once.
-  const films = [...new Set(data.logs.filter((l) => !tag || l.tags.includes(tag)).map((l) => l.filmId))].flatMap((id) => film(id) ?? []);
+  // Preserve the poster grid and keep each viewing independently editable.
+  const history = new Map<string, Log[]>();
+  for (const log of data.logs) {
+    if (tag && !log.tags.includes(tag)) continue;
+    if (!history.has(log.filmId)) history.set(log.filmId, []);
+    history.get(log.filmId)!.push(log);
+  }
+  const films = [...history.keys()].flatMap(id => film(id) ?? []);
 
   /** Reads diary.csv, watched.csv or reviews.csv from a Letterboxd export. Ratings are ignored on purpose. */
   const importFile = async (f: File) => {
@@ -40,7 +46,8 @@ export function Watched() {
     <>
       <div className="title-row">
         <h1 className="h1">Films watched</h1>
-        <Button variant="outline" leftIconName="system/upload" label="Import from Letterboxd" loading={busy} onClick={() => file.current?.click()} />
+        <Button href="#/log" leftIconName="plus" label="Log a film" />
+        <Button variant="outline" leftIconName="upload" label="Import from Letterboxd" loading={busy} onClick={() => file.current?.click()} />
         <input
           ref={file} type="file" accept=".csv,text/csv" hidden aria-label="Letterboxd CSV file"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }}
@@ -54,13 +61,15 @@ export function Watched() {
       )}
       {films.length === 0 && (tag
         ? <p>No films have the tag “{tag}”.</p>
-        : <div className="empty"><p>No films yet.</p><Button href="#/log" theme="primary" label="Log a film" /></div>)}
-      <ul className="poster-grid">{films.map((f) => <Tile key={f.id} film={f} />)}</ul>
+        : <p>No films yet.</p>)}
+      <ul className="poster-grid">{films.map((f) => <Tile key={f.id} film={f} logs={history.get(f.id)!} />)}</ul>
     </>
   );
 }
 
-function Tile({ film: f }: { film: Film }) {
+const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+function Tile({ film: f, logs }: { film: Film; logs: Log[] }) {
   const ref = useRef<HTMLLIElement>(null);
   const [near, setNear] = useState(false);
   // An import can add hundreds of films. We look up a poster only when its place comes near the screen.
@@ -76,6 +85,19 @@ function Tile({ film: f }: { film: Film }) {
       <Link to={`/film/${f.id}`} title={name}>
         {f.poster ? <img src={posterUrl(f.poster)} srcSet={`${posterUrl(f.poster, 342)} 2x`} width={185} height={278} alt={name} loading="lazy" /> : name}
       </Link>
+      <details className="viewing-history">
+        <summary>{logs.length} {logs.length === 1 ? 'viewing' : 'viewings'}</summary>
+        {logs.map(log => (
+          <div key={log.id} className="stack-xs">
+            <time dateTime={log.date}>{dateFormat.format(toDate(log.date))}</time>
+            <div className="title-row">
+              <span>{log.score ? `${log.score}/10` : 'Unrated'}</span>
+              <Link to={`/log?edit=${log.id}`} aria-label={`Edit ${f.title} viewing on ${log.date}`}>Edit</Link>
+            </div>
+            {log.note && <p className="prose">{log.note}</p>}
+          </div>
+        ))}
+      </details>
     </li>
   );
 }

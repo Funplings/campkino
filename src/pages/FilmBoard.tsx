@@ -1,28 +1,53 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button, Chip } from '@tangible/ui';
+import { useWatchlist } from '../useWatchlist';
+import { Button, IconButton } from '@tangible/ui';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { MemberLink, NotFound, Poster, tagLink, ThreadTable, useDetails, useTitle } from '../components';
-import { ago, sawWhen, useStore, useViewings } from '../store';
+import { MemberLink, NotFound, Poster, ThreadTable, useDetails, useTitle } from '../components';
+import { ago, sawWhen, useStore, useFilmViewings } from '../store';
 import { FilmScore } from '../FilmScore';
-import { filmService } from '../tmdb';
+import { useState } from 'react';
+import { backdropUrl, filmService, profileUrl } from '../tmdb';
 import './FilmBoard.css';
 
-type Credit = { name: string; role: string };
-type Overview = { synopsis: string; cast: Credit[]; crew: Credit[] };
+type Credit = { name: string; role: string; profile?: string | null };
+type Overview = { backdrop?: string | null; synopsis: string; cast: Credit[]; crew: Credit[] };
 
-function Person({ name }: { name: string }) {
-  return <Link to={`/films?person=${encodeURIComponent(name)}`}>{name}</Link>;
+function FilmBackdrop({ path }: { path: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <img className="film-backdrop" alt="" fetchPriority="high"
+      src={backdropUrl(path, 1280)}
+      srcSet={`${backdropUrl(path, 780)} 780w, ${backdropUrl(path, 1280)} 1280w`}
+      sizes="100vw" onError={() => setFailed(true)} />
+  );
 }
 
-function Credits({ title, credits, people }: { title: string; credits: Credit[]; people: string[] }) {
+const personLink = (name: string) => `/films?person=${encodeURIComponent(name)}`;
+
+function Portrait({ name, profile }: Pick<Credit, 'name' | 'profile'>) {
+  const [failed, setFailed] = useState(false);
+  if (profile && !failed) {
+    return <img className="film-portrait" src={profileUrl(profile)} alt="" width={80} height={80}
+      loading="lazy" decoding="async" onError={() => setFailed(true)} />;
+  }
+  const words = name.trim().split(/\s+/);
+  const initials = [words[0], ...(words.length > 1 ? [words.at(-1)!] : [])].map(w => Array.from(w)[0]).join('');
+  return <span className="film-portrait" aria-hidden="true">{initials.toUpperCase()}</span>;
+}
+
+function Credits({ title, credits }: { title: string; credits: Credit[] }) {
   if (!credits.length) return null;
   return (
     <section className="stack-sm">
       <h2>{title}</h2>
       <div className="film-credits">
-        {credits.map(({ name, role }, i) => (
-          <div key={i}>
-            {people.includes(name) ? <Person name={name} /> : name}
+        {credits.map(({ name, role, profile }, i) => (
+          <div key={`${name}-${i}`}>
+            <Link to={personLink(name)}>
+              <Portrait key={profile} name={name} profile={profile} />
+              <span>{name}</span>
+            </Link>
             {role && <p className="light">{role}</p>}
           </div>
         ))}
@@ -34,11 +59,12 @@ function Credits({ title, credits, people }: { title: string; credits: Credit[];
 export function FilmBoard() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
-  const { data, film, threadsFor } = useStore();
+  const { myLog, film, threadsFor } = useStore();
+  const { saved, toggle, busy: saving, failed, retry } = useWatchlist();
   const f = film(id);
   useTitle(f ? f.title : 'Not found');
   useDetails([id]);
-  const viewings = useViewings({ film_id: id });
+  const { logCount, viewers, isError } = useFilmViewings(id);
   const { data: details } = useQuery({
     queryKey: ['overview', f?.tmdbId],
     queryFn: ({ signal }) => filmService<Overview>({ overview: f!.tmdbId! }, signal),
@@ -47,43 +73,35 @@ export function FilmBoard() {
   if (!f) return <NotFound what="This film" />;
 
   const threads = threadsFor(id);
-  const mine = data.logs.filter((l) => l.filmId === id);
-  const viewers = new Set(viewings.map((v) => v.memberId));
+  const mine = myLog(id);
   const directors = f.director?.split(', ') ?? [];
-  const people = [...directors, ...(f.cast ?? [])];
   const minutes = f.runtime ?? 0;
   const duration = [minutes >= 60 && `${Math.floor(minutes / 60)} hr`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');
-  const tabs = ['Overview', 'Posts', 'Discussion', 'Your notes'];
-  const tab = tabs.find((label) => label === params.get('tab')) ?? 'Overview';
-  const start = <Button href={`#/new?film=${id}`} label="Start a discussion" size="sm" variant="outline" leftIconName="system/edit" />;
-
-  const notes = (
-    <section className="stack-sm">
-      <h2>Your notes</h2>
-      {!mine.length && <Link to={`/log?film=${id}`}>Log this film</Link>}
-      {mine.map((l) => (
-        <div key={l.id} className="stack-xs">
-          <p>You saw it {sawWhen(l.date)}.</p>
-          {l.note && <p className="prose">{l.note}</p>}
-          {!!l.tags.length && <div className="row">{l.tags.map((t) => <Chip key={t} as="a" href={tagLink(t)} size="sm">{t}</Chip>)}</div>}
-          <Link to={`/log?edit=${l.id}`}>{l.note || l.tags.length ? 'Edit' : 'Add notes'}</Link>
-        </div>
-      ))}
-    </section>
-  );
+  const tabs = ['Overview', 'Discussions'];
+  const requested = params.get('tab');
+  // Keep links to the former tabs working.
+  const tab = requested === 'Posts' || requested === 'Discussion'
+    ? 'Discussions'
+    : tabs.find(label => label === requested) ?? 'Overview';
+  const start = <Button href={`#/new?film=${id}`} label="Start a discussion" size="sm" variant="outline" leftIconName="edit-solid" />;
 
   return (
     <article className="film-board stack">
       <header className="film-summary">
+        {details?.backdrop && <FilmBackdrop key={details.backdrop} path={details.backdrop} />}
         <Poster film={f} />
         <div className="film-info">
           <h1>{f.title}</h1>
           <p className="light">{[f.year, duration, f.genres?.join(', ')].filter(Boolean).join(' · ')}</p>
           {!!directors.length && <p className="light">Directed by {directors.map((name, i) =>
-            <span key={name}>{i > 0 && ', '}<Person name={name} /></span>)}</p>}
+            <span key={name}>{i > 0 && ', '}<Link to={personLink(name)}>{name}</Link></span>)}</p>}
         </div>
         <div className="film-actions">
-          <Button href={`#/log?film=${id}`} variant="outline" size="sm" label={mine.length ? 'Log again' : 'Log this film'} />
+          <IconButton disabled={saving} icon={failed ? 'undo' : saved.has(id) ? 'bookmark-solid' : 'bookmark'} variant="outline" size="sm"
+            label={failed ? 'Retry loading watchlist' : saved.has(id) ? 'Remove from watchlist' : 'Add to watchlist'} showTooltip onClick={failed ? retry : () => toggle(id)} />
+          <Button href={mine ? `#/log?edit=${mine.id}` : `#/log?film=${id}`} theme="primary" variant="solid" size="sm"
+            label={mine ? 'Edit log' : 'Log & rate'} />
+          {mine && <Button href={`#/log?film=${id}`} variant="outline" size="sm" label="Log again" />}
         </div>
         {details?.synopsis && <p className="film-synopsis">{details.synopsis}</p>}
       </header>
@@ -106,37 +124,34 @@ export function FilmBoard() {
                   </article>
                 ))}
               </div>
-              {!!threads.length && <div><Link to="?tab=Discussion">{threads.length === 1 ? 'View discussion' : `All ${threads.length} discussions`}</Link></div>}
+              {!!threads.length && <div><Link to="?tab=Discussions">{threads.length === 1 ? 'View discussion' : `All ${threads.length} discussions`}</Link></div>}
             </section>
-            <Credits title="Cast" people={people} credits={details?.cast ?? (f.cast ?? []).slice(0, 6).map(name => ({ name, role: '' }))} />
-            <Credits title="Crew" people={people} credits={details?.crew ?? directors.map(name => ({ name, role: 'Director' }))} />
+            <Credits title="Cast" credits={details?.cast ?? (f.cast ?? []).slice(0, 6).map(name => ({ name, role: '' }))} />
+            <Credits title="Crew" credits={details?.crew ?? directors.map(name => ({ name, role: 'Director' }))} />
           </div>
           <aside className="stack">
             <FilmScore id={id} />
             <section className="stack-sm">
               <h2>Viewings</h2>
-              <div className="title-row"><strong>{viewings.length}</strong><Link to={`/film/${id}/talk`}>{viewers.size} {viewers.size === 1 ? 'member' : 'members'}</Link></div>
-              {viewings.slice(0, 5).map(v => <div className="title-row" key={v.id}><MemberLink id={v.memberId} avatar /><span className="light">{sawWhen(v.date)}</span></div>)}
+              {isError ? <p>Couldn’t load viewings.</p> : logCount === undefined ? <p>Loading viewings…</p> : <>
+                <div className="title-row">
+                  <span>{logCount} {logCount === 1 ? 'log' : 'logs'}</span>
+                  <Link to={`/film/${id}/talk`}>{viewers.length} {viewers.length === 1 ? 'member' : 'members'}</Link>
+                </div>
+                {viewers.slice(0, 5).map(({ memberId, date }) => (
+                  <div className="title-row" key={memberId}>
+                    <MemberLink id={memberId} avatar />
+                    <span className="light">{date ? sawWhen(date) : 'Rated without a log'}</span>
+                  </div>
+                ))}
+              </>}
             </section>
-            {notes}
           </aside>
         </div>
       )}
-      {tab === 'Your notes' && notes}
-      {tab === 'Discussion' && <section className="stack-sm">
+      {tab === 'Discussions' && <section className="stack-sm">
         <div className="title-row"><h2>Discussions</h2>{start}</div>
         <ThreadTable threads={threads} label={`Discussions about ${f.title}`} films={false} />
-      </section>}
-      {tab === 'Posts' && <section className="stack-sm">
-        <div className="title-row"><h2>Posts</h2>{start}</div>
-        {!threads.length && <p>No posts yet.</p>}
-        {threads.flatMap(t => t.posts.map(post => ({ t, post }))).sort((a, b) => b.post.at - a.post.at).map(({ t, post }) => (
-          <article key={post.id} className="film-preview">
-            <div className="title-row"><MemberLink id={post.authorId} /><span className="light">{ago(post.at)}</span></div>
-            <Link to={`/discussion/${t.id}`}>{t.title}</Link>
-            <p className="prose">{post.body}</p>
-          </article>
-        ))}
       </section>}
     </article>
   );

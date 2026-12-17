@@ -40,7 +40,7 @@ const toFilm = (r: any): Film => ({
 });
 const toLog = (r: any): Log => {
   const mine = [r.private_notes ?? []].flat()[0];
-  return { id: r.id, memberId: r.member_id, filmId: r.film_id, date: r.seen_on, note: mine?.body ?? '', tags: mine?.tags ?? [] };
+  return { id: r.id, memberId: r.member_id, filmId: r.film_id, date: r.seen_on, createdAt: r.created_at, score: r.score ?? undefined, note: mine?.body ?? '', tags: mine?.tags ?? [] };
 };
 
 const loadFilms = async () => (await rows('films', '*')).map(toFilm);
@@ -64,7 +64,8 @@ async function loadTalk() {
   };
 }
 
-export const newest = (a: Log, b: Log) => b.date.localeCompare(a.date);
+export const newest = (a: Log, b: Log) =>
+  b.date.localeCompare(a.date) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || b.id.localeCompare(a.id);
 
 type Loaded = { films: Film[]; logs: Log[]; members: Member[]; ratings: FilmRating[]; threads: Thread[] };
 export type Where = { film_id: string } | { member_id: string };
@@ -76,7 +77,6 @@ export type Actions = {
   /** Adds the director, poster, genres, country, language, runtime and cast. */
   addDetails: (filmId: string) => Promise<unknown>;
   saveLog: (input: { id?: string; filmId: string; date: string; note: string; tags: string[] }, rating?: number | null) => Promise<void>;
-  rateFilm: (filmId: string, rating: number | null) => Promise<void>;
   /** Each discussion belongs to one film. */
   addThread: (title: string, filmId: string, body: string) => Promise<string>;
   addPost: (threadId: string, body: string, replyTo?: string) => Promise<string>;
@@ -159,10 +159,6 @@ function useActions(me: Member): Actions {
           ? supabase.rpc('save_viewing', { ...args, talk: false })
           : supabase.rpc('save_rated_viewing', { ...args, rating }));
         await reload('mine', 'talk', 'viewings');
-      },
-      rateFilm: async (filmId, rating) => {
-        await must(supabase.rpc('rate_film', { target: filmId, rating }));
-        await reload('talk');
       },
       addThread: async (title, filmId, body) => {
         const id = crypto.randomUUID();
@@ -248,10 +244,31 @@ export function useStore() {
 }
 
 /** Who saw this film, or what this person saw. Newest first. */
-export function useViewings(where: Where) {
+function useViewingsQuery(where: Where) {
   const { me, viewings } = useStore();
-  const { data } = useQuery({ queryKey: ['viewings', me.id, where], queryFn: async () => (await viewings(where)).sort(newest) });
-  return data ?? [];
+  return useQuery({ queryKey: ['viewings', me.id, where], queryFn: async () => (await viewings(where)).sort(newest) });
+}
+
+export function useViewings(where: Where) {
+  return useViewingsQuery(where).data ?? [];
+}
+
+export function useFilmViewings(filmId: string) {
+  const { data } = useStore();
+  const query = useViewingsQuery({ film_id: filmId });
+  // Logs are newest first. Older ratings may have no corresponding diary entry.
+  const latest = new Map<string, string | undefined>();
+  for (const log of query.data ?? []) {
+    if (!latest.has(log.memberId)) latest.set(log.memberId, log.date);
+  }
+  for (const rating of data.ratings) {
+    if (rating.filmId === filmId && !latest.has(rating.memberId)) latest.set(rating.memberId, undefined);
+  }
+  return {
+    viewers: Array.from(latest, ([memberId, date]) => ({ memberId, date })),
+    logCount: query.data?.length,
+    isError: query.isError,
+  };
 }
 
 export const isoDay = (t: number) => {

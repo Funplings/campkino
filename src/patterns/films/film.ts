@@ -22,6 +22,7 @@ export interface Film {
  * film has is not offered.
  */
 export interface ListedFilm extends Film {
+  tmdbId?: number;
   genres?: string[];
   /** As shown to people: "France", not a code */
   country?: string;

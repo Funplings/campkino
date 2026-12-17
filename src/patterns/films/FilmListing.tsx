@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, Card, Chip, SearchInput, Select, Sidebar, Skeleton } from '@tangible/ui';
 import { EmptyState } from '../shared/EmptyState';
 import FilmCard from './FilmCard';
@@ -8,24 +8,20 @@ import {
   NO_FILTERS,
   SORTS,
   activeFilters,
-  filterFilms,
-  filterOptions,
   loosen,
-  sortFilms,
   type FilmFilterValues,
   type FilmSort,
 } from './filtering';
+import { useFilmCatalog } from './useFilmCatalog';
 import './FilmListing.css';
 
 export type { ListedFilm };
 
 export interface FilmListingProps {
-  /** In the order "Most popular" shows them */
+  /** Local films in most discussed order */
   films: ListedFilm[];
   /** Enables the “Not seen by me” filter for members. */
   hasSeen?: (film: ListedFilm) => boolean;
-  /** The films are on their way: placeholders stand in for the grid */
-  loading?: boolean;
   /**
    * What the search field starts with: for arriving from somewhere that
    * already has the words, such as a "See all films matching…" row in the
@@ -61,9 +57,9 @@ const PAGE = 24;
  * - Taking a filter off removes the control that did it, so focus is sent
  *   somewhere that's still there: the next chip, or the count of films.
  *
- * Client-side: it filters and sorts the films it's given.
+ * Merge filtered local films with pages from TMDB.
  */
-export default function FilmListing({ films, hasSeen, loading = false, defaultQuery = '', defaultPerson }: FilmListingProps) {
+export default function FilmListing({ films, hasSeen, defaultQuery = '', defaultPerson }: FilmListingProps) {
   const [query, setQuery] = useState(defaultQuery);
   const [values, setValues] = useState<FilmFilterValues>({ ...NO_FILTERS, person: defaultPerson });
   const [sort, setSort] = useState<FilmSort>('popular');
@@ -78,17 +74,22 @@ export default function FilmListing({ films, hasSeen, loading = false, defaultQu
   const filtersId = useId();
   const sortId = useId();
 
-  const options = useMemo(() => filterOptions(films), [films]);
-  // Camp Kino change: no "Highest rated" sort when nothing has a score
+  const { options, found, remote } = useFilmCatalog(films, query, values, sort, hasSeen);
+  const loading = remote.pending && !found.length;
   const sorts = options.scored ? SORTS : SORTS.filter((item) => item.value !== 'score');
-  const found = useMemo(
-    () => sortFilms(filterFilms(films, query, values, hasSeen), sort),
-    [films, query, values, hasSeen, sort],
-  );
   const active = activeFilters(values);
   const narrowed = active.length > 0 || query.trim() !== '';
   const shown = found.slice(0, pages * PAGE);
-  const count = `${found.length} ${found.length === 1 ? 'film' : 'films'}`;
+  const count = `${shown.length} ${shown.length === 1 ? 'film' : 'films'}`;
+  const canLoad = remote.more || shown.length < found.length;
+  const showMore = async () => {
+    if (!remote.failed && remote.more && (!['discussed', 'score'].includes(sort) || shown.length === found.length)) {
+      const next = await remote.next();
+      if (next.isError) return;
+    }
+    setPages(n => n + 1);
+    setFocus({ to: 'card', index: shown.length });
+  };
   // Only worked out when there's nothing to show
   const hint = found.length === 0 && narrowed ? loosen(films, query, values, hasSeen) : undefined;
 
@@ -109,7 +110,7 @@ export default function FilmListing({ films, hasSeen, loading = false, defaultQu
     const count = find('.film-listing__count')[0];
     if (focus.to === 'count') count?.focus();
     if (focus.to === 'drawer') document.querySelector<HTMLElement>('.film-listing__drawer-show')?.focus();
-    if (focus.to === 'card') find('.film-listing__grid > li a')[focus.index]?.focus();
+    if (focus.to === 'card') (find('.film-listing__grid > li a')[focus.index] ?? count)?.focus();
     if (focus.to === 'chip') {
       const chips = find('.film-listing__active .tui-chip button');
       (chips[Math.min(focus.index, chips.length - 1)] ?? count)?.focus();
@@ -138,7 +139,7 @@ export default function FilmListing({ films, hasSeen, loading = false, defaultQu
             setQuery(value);
             setPages(1);
           }}
-          placeholder="Search films…"
+          placeholder="Search by title or title and year…"
           aria-label="Search films by title"
           className="film-listing__search"
         />
@@ -147,7 +148,7 @@ export default function FilmListing({ films, hasSeen, loading = false, defaultQu
             ref={filtersButton}
             variant="outline"
             theme="secondary"
-            leftIconName="system/funnel"
+            leftIconName="filter-lines"
             onClick={() => setDrawerOpen(true)}
           >
             Filters
@@ -163,7 +164,7 @@ export default function FilmListing({ films, hasSeen, loading = false, defaultQu
           <span id={sortId} className="film-listing__sort-label">
             Sort
           </span>
-          <Select value={sort} onValueChange={(value) => value && setSort(value as FilmSort)} aria-labelledby={sortId}>
+          <Select value={sort} onValueChange={(value) => { if (value) { setSort(value as FilmSort); setPages(1); } }} aria-labelledby={sortId}>
             <Select.Trigger />
             <Select.Content>
               {sorts.map((item) => (
@@ -194,7 +195,7 @@ export default function FilmListing({ films, hasSeen, loading = false, defaultQu
           <div className="film-listing__summary">
             {/* Mounted for the page's life, so each change is announced */}
             <p className="film-listing__count" role="status" tabIndex={-1}>
-              {loading ? 'Loading films…' : count}
+              {remote.pending ? 'Loading films…' : remote.fetching ? 'Loading more films…' : canLoad ? `Showing ${count}` : count}
             </p>
             {active.length > 0 && (
               <ul className="film-listing__active" role="list" aria-label="Filters set">
@@ -228,6 +229,12 @@ export default function FilmListing({ films, hasSeen, loading = false, defaultQu
             )}
           </div>
 
+          {remote.failed && (
+            <div className="row" role="alert">
+              <span>Couldn’t load {remote.more ? 'more' : 'TMDB'} films.</span>
+              <Button variant="link" label="Try again" onClick={() => void remote.retry()} />
+            </div>
+          )}
           {loading ? (
             <ul className="film-listing__grid" role="list" aria-hidden="true">
               {Array.from({ length: 12 }, (_, index) => (
@@ -238,9 +245,11 @@ export default function FilmListing({ films, hasSeen, loading = false, defaultQu
                 </li>
               ))}
             </ul>
+          ) : !found.length && remote.failed ? null : !found.length && remote.more ? (
+            <p>No matches on the pages loaded so far.</p>
           ) : found.length === 0 ? (
             <EmptyState
-              icon="system/search"
+              icon="search"
               title={narrowed ? 'No films match' : 'No films yet'}
               description={
                 !narrowed
@@ -271,32 +280,20 @@ export default function FilmListing({ films, hasSeen, loading = false, defaultQu
               }
             />
           ) : (
-            <>
-              <ul className="film-listing__grid" role="list" aria-labelledby={titleId}>
-                {shown.map((film) => (
-                  <li key={film.id}>
-                    <FilmCard film={film} />
-                  </li>
-                ))}
-              </ul>
-              {shown.length < found.length && (
-                <div className="film-listing__more">
-                  <Button
-                    variant="outline"
-                    theme="secondary"
-                    onClick={() => {
-                      setPages(pages + 1);
-                      setFocus({ to: 'card', index: shown.length });
-                    }}
-                  >
-                    Show more films
-                  </Button>
-                  <p>
-                    Showing {shown.length} of {found.length}
-                  </p>
-                </div>
-              )}
-            </>
+            <ul className="film-listing__grid" role="list" aria-labelledby={titleId}>
+              {shown.map((film) => (
+                <li key={film.id}>
+                  <FilmCard film={film} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {canLoad && (!remote.failed || shown.length < found.length) && !remote.pending && (
+            <div className="film-listing__more">
+              <Button variant="outline" theme="secondary" loading={remote.fetching} onClick={() => void showMore()}>
+                Show more films
+              </Button>
+            </div>
           )}
         </div>
       </div>

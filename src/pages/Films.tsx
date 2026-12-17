@@ -6,7 +6,7 @@ import { useStore } from '../store';
 import { posterUrl } from '../tmdb';
 
 /**
- * Every film on the site, to look through. The listing is the Tangible UI
+ * Local films and community activity to merge with live TMDB results. The listing is the Tangible UI
  * "Film listing" pattern. Genres, country, language, runtime and cast come
  * from TMDB; films added before we kept them get them while this page is open.
  */
@@ -28,6 +28,7 @@ export function Films() {
     return data.films
       .map((f): ListedFilm => ({
         id: f.id,
+        tmdbId: f.tmdbId,
         title: f.title,
         score: scores.get(f.id),
         year: f.year,

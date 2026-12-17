@@ -9,7 +9,7 @@ export type Film = {
 export const needsDetails = (f: Film) => !f.tmdbAt || (!!f.tmdbId && !f.genres);
 export type Member = { id: string; name: string; bio: string; owner: boolean };
 /** One viewing. `note` and `tags` are private: the database gives them to nobody but their author, so they are empty for other people. */
-export type Log = { id: string; memberId: string; filmId: string; date: string; note: string; tags: string[] };
+export type Log = { id: string; memberId: string; filmId: string; date: string; createdAt?: string; score?: number; note: string; tags: string[] };
 export type FilmRating = { memberId: string; filmId: string; score: number };
 /** `authorId` is empty when the author left. */
 export type Post = { id: string; authorId: string; at: number; body: string; replyTo?: string };

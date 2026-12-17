@@ -33,7 +33,7 @@ export default function FilmCard({ film, layout = 'poster' }: FilmCardProps) {
         {film.poster ? (
           <img src={film.poster} alt="" width={340} height={500} loading="lazy" decoding="async" />
         ) : (
-          <Icon name="system/image" size="lg" className="film-card__no-poster" />
+          <Icon name="image" size="lg" className="film-card__no-poster" />
         )}
       </span>
       <span className="film-card__body">
@@ -47,7 +47,7 @@ export default function FilmCard({ film, layout = 'poster' }: FilmCardProps) {
           </span>
           {film.score ? (
             <span className="film-card__score">
-              <Icon name="system/star-fill" size="xs" />
+              <Icon name="star-solid" size="xs" />
               {SCORE.format(film.score.average)}
               <span className="tui-visually-hidden">
                 {' '}

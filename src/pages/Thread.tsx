@@ -48,7 +48,7 @@ function ThreadView({ t }: { t: Thread }) {
   return (
     <>
       <nav className="crumbs" aria-label="Where you are">
-        <Link to="/">← Discussions</Link> / <FilmLinks ids={t.filmIds} />
+        <Link to="/discussions">← Discussions</Link> / <FilmLinks ids={t.filmIds} />
       </nav>
       <Columns
         side={
@@ -61,7 +61,7 @@ function ThreadView({ t }: { t: Thread }) {
                       {filmName(id)}
                       {film(id)?.director && <div className="meta">Directed by {film(id)?.director}</div>}
                     </div>
-                    <Button href={`#/film/${id}`} variant="outline" theme="secondary" size="sm" label="Open film page" rightIconName="system/arrow-right" className="pill" aria-label={`Open the page of ${filmName(id)}`} />
+                    <Button href={`#/film/${id}`} variant="outline" theme="secondary" size="sm" label="Open film page" rightIconName="arrow-right" className="pill" aria-label={`Open the page of ${filmName(id)}`} />
                   </li>
                 ))}
               </ul>
@@ -101,7 +101,7 @@ function ThreadView({ t }: { t: Thread }) {
                   <span>{count} {count === 1 ? 'reply' : 'replies'}</span>
                   <Dropdown>
                     <Dropdown.Trigger asChild>
-                      <Button variant="ghost" theme="secondary" size="sm" label={`Sort: ${newestFirst ? 'New' : 'Old'}`} rightIconName="system/chevron-down-small" />
+                      <Button variant="ghost" theme="secondary" size="sm" label={`Sort: ${newestFirst ? 'New' : 'Old'}`} rightIconName="chevron-down-small" />
                     </Dropdown.Trigger>
                     <Dropdown.Content align="end">
                       <Dropdown.Item onSelect={() => setNewestFirst(false)}>Old first</Dropdown.Item>
@@ -144,7 +144,7 @@ function ReplyView({ reply: { post: p, to, replies }, starter, newId, send }: { 
           </div>
           <p className="prose">{p.body}</p>
           <div className="reply__actions">
-            <Button variant="link" size="sm" theme="secondary" leftIconName="system/undo" label="Reply" className="reply__button" aria-label={`Reply to ${name}`} aria-expanded={answering} onClick={() => setAnswering(!answering)} />
+            <Button variant="link" size="sm" theme="secondary" leftIconName="undo" label="Reply" className="reply__button" aria-label={`Reply to ${name}`} aria-expanded={answering} onClick={() => setAnswering(!answering)} />
             {replies.length > 0 && (
               <Button
                 variant="link" size="sm" theme="secondary" className="reply__button" aria-expanded={open} onClick={() => setOpen(!open)}
@@ -183,7 +183,7 @@ function Composer({ hint, focus = false, onSend }: { hint: string; focus?: boole
             ref={setBox} rows={2} autoResize aria-label={hint} placeholder={hint} value={body} onChange={(e) => setBody(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(e); }}
           />
-          <IconButton type="submit" icon="system/send" label="Post reply" theme="primary" variant="solid" shape="circle" disabled={!body.trim()} loading={busy} />
+          <IconButton type="submit" icon="send-solid" label="Post reply" theme="primary" variant="solid" shape="circle" disabled={!body.trim()} loading={busy} />
         </div>
         <div className="meta composer__hint">⌘ / Ctrl + Enter to post</div>
       </div>

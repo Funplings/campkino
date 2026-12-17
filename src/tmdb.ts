@@ -1,49 +1,65 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { DEMO, must, supabase } from './supabase';
 import type { Film } from './types';
+import type { CatalogOptions, CatalogPage, CatalogRequest } from '../supabase/functions/films/catalog';
 
 export type TmdbFilm = Pick<Film, 'title' | 'year'> & { tmdbId: number };
 
-type Ask = { overview: number } | { search: string } | { tmdbId: number } | { filmId: string } | { title: string; year: number };
+type Ask = { catalog: CatalogRequest } | { catalogOptions: true } | { overview: number } | { tmdbId: number } | { filmId: string } | { title: string; year: number };
 
 /** The film service: supabase/functions/films. In the demo: demo-plugin.ts. */
 export async function filmService<T>(body: Ask, signal?: AbortSignal): Promise<NonNullable<T>> {
-  if (!DEMO && !(import.meta.env.MODE === 'development' && 'overview' in body)) return must(supabase.functions.invoke<T>('films', { body, signal }));
+  if (!DEMO) return must(supabase.functions.invoke<T>('films', { body, signal }));
   const res = await fetch('/api/films', { method: 'POST', body: JSON.stringify(body), signal });
   if (!res.ok) throw new Error(`The film service answered ${res.status}`);
   return res.json();
 }
 
+export const profileUrl = (path: string) => `https://image.tmdb.org/t/p/w185${path}`;
+export const backdropUrl = (path: string, width: 780 | 1280) => `https://image.tmdb.org/t/p/w${width}${path}`;
 export const posterUrl = (path: string, width: 92 | 185 | 342 = 185) => `https://image.tmdb.org/t/p/w${width}${path}`;
 
 const TEN_MINUTES = 10 * 60_000;
-const searchKey = (q: string) => ['film-search', q.toLowerCase().replace(/\s+/g, ' ')];
+export function useCatalogOptions() {
+  return useQuery({
+    queryKey: ['catalog-options'],
+    queryFn: ({ signal }) => filmService<CatalogOptions>({ catalogOptions: true }, signal),
+    staleTime: TEN_MINUTES, retry: false,
+  });
+}
 
-/**
- * Searches as the query changes, after a short pause.
- * The browser keeps each answer for 10 minutes, so a repeated search shows at once.
- */
-export function useTmdbSearch(query: string) {
-  const q = query.trim();
-  const cache = useQueryClient();
-  const saved = (text: string) => !!text && cache.getQueryData(searchKey(text)) !== undefined;
+/** Share paginated title results across the catalogue, site search and log form. */
+export function useCatalog(request: Omit<CatalogRequest, 'page'>, enabled = true) {
+  const q = request.query.trim().replace(/\s+/g, ' ').slice(0, 200);
   const [asked, setAsked] = useState(q);
   useEffect(() => {
-    if (saved(q)) { setAsked(q); return; }
+    if (!q) { setAsked(''); return; }
     const timer = setTimeout(() => setAsked(q), 250);
     return () => clearTimeout(timer);
   }, [q]);
-  const shown = saved(q) ? q : asked;
-  const search = useQuery({
-    queryKey: searchKey(shown),
-    queryFn: ({ signal }) => filmService<TmdbFilm[]>({ search: shown }, signal),
-    enabled: !!shown, staleTime: TEN_MINUTES, gcTime: TEN_MINUTES, retry: false,
+  const catalog = { ...request, query: q };
+  const waiting = !!q && asked !== q;
+  const result = useInfiniteQuery({
+    queryKey: ['catalog', catalog],
+    queryFn: ({ pageParam, signal }) => filmService<CatalogPage>({ catalog: { ...catalog, page: pageParam } }, signal),
+    initialPageParam: 1,
+    getNextPageParam: (last, _pages, page) => last.more ? page + 1 : undefined,
+    enabled: enabled && !waiting, staleTime: TEN_MINUTES, gcTime: TEN_MINUTES, retry: false,
   });
-  const current = !!q && shown === q;
+  const pages = enabled ? result.data?.pages : undefined;
+  const films = new Map(pages?.flatMap(p => p.films.map(f => [f.tmdbId, f] as const)));
   return {
-    films: current ? search.data ?? [] : [],
-    pending: !!q && (!current || search.isPending),
-    failed: current && search.isError,
+    films: [...films.values()],
+    pending: enabled && !pages && (waiting || result.isPending),
+    failed: enabled && result.isError,
+    more: enabled && result.hasNextPage,
+    fetching: result.isFetchingNextPage,
+    next: () => result.fetchNextPage(),
+    retry: () => result.isFetchNextPageError ? result.fetchNextPage() : result.refetch(),
   };
+}
+
+export function useTmdbSearch(query: string) {
+  return useCatalog({ query }, !!query.trim());
 }

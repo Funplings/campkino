@@ -12,7 +12,7 @@ export function LogFilm() {
 }
 
 function LogForm({ editId, filmId }: { editId: string | null; filmId?: string }) {
-  const { data, saveLog, addFilm, myRating } = useStore();
+  const { data, saveLog, addFilm } = useStore();
   const navigate = useNavigate();
   const { busy, act } = useAct();
   const editing = data.logs.find((l) => l.id === editId);
@@ -30,6 +30,8 @@ function LogForm({ editId, filmId }: { editId: string | null; filmId?: string })
   const [tried, setTried] = useState(false);
   useTitle(editing ? 'Edit film log' : 'Log a film');
 
+  const sameFilm = !custom && editing?.filmId === film;
+  const viewingScore = rating ?? (sameFilm ? editing?.score : undefined) ?? 0;
   const yearOk = /^(18|19|20)\d\d$/.test(year.trim());
 
   const save = (e: FormEvent) => {
@@ -38,7 +40,7 @@ function LogForm({ editId, filmId }: { editId: string | null; filmId?: string })
     if (custom ? !title.trim() || !yearOk : !film) return;
     void act(async () => {
       const id = custom ? await addFilm(title, Number(year)) : film!;
-      await saveLog({ id: editing?.id, filmId: id, date, note, tags: cleanTags([...tags, tagText]) }, rating === 0 ? null : rating);
+      await saveLog({ id: editing?.id, filmId: id, date, note, tags: cleanTags([...tags, tagText]) }, rating === undefined && sameFilm ? undefined : viewingScore || null);
       navigate(editing ? `/film/${id}` : `/film/${id}/talk`);
     });
   };
@@ -74,7 +76,10 @@ function LogForm({ editId, filmId }: { editId: string | null; filmId?: string })
         <Field.Control><DatePicker value={toDate(date)} max={new Date()} onChange={(d) => setDate(isoDay(d.getTime()))} /></Field.Control>
       </Field>
 
-      <ScorePicker value={rating ?? (!custom && film ? myRating(film) : undefined) ?? 0} onChange={setRating} busy={busy} />
+      <div className="stack-xs">
+        <ScorePicker value={viewingScore} onChange={setRating} busy={busy} />
+        <p className="light">Only your most recent rated viewing counts toward the film’s average.</p>
+      </div>
 
       <Field>
         <Field.Label>Notes</Field.Label>

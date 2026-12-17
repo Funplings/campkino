@@ -1,6 +1,6 @@
 # Camp Kino
 
-Camp Kino is a small forum for film fans. Conversation comes first: members start discussions about films, reply to each other, and keep a private diary of the films that they saw. Members can rate each film from 1 to 10, independently of their diary entries.
+Camp Kino is a small forum for film fans. Conversation comes first: members start discussions about films, reply to each other, and keep a private diary of the films that they saw. Members can give each viewing a score from 1 to 10. Only their latest rated viewing counts toward the film’s average.
 
 The site is for invited friends only. Each discussion belongs to one film.
 
@@ -38,7 +38,7 @@ flowchart LR
 | Stats | An owner-only page (menu → Stats) with members, posts, films logged and invite links, by week. The numbers come from the database function `site_stats`. | `src/pages/Stats.tsx` |
 | Visitor counts | Vercel Web Analytics. It gets the kind of page only (such as `/film/:id`), never ids, search words or invite codes. It uses no cookies. | `src/Visits.tsx` |
 | Database | Postgres in Supabase. Each table has row-level security rules. | `supabase/migrations/` |
-| Film service | A Supabase Edge Function. It searches TMDB and saves a copy of each film. It keeps the TMDB token out of the browser, and only members can use it. | `supabase/functions/films/` |
+| Film service | A Supabase Edge Function. It browses and searches TMDB in pages, saving a film when a member opens or selects it. It keeps the TMDB token out of the browser, and only members can use it. | `supabase/functions/films/` |
 | Film data | [TMDB](https://www.themoviedb.org/) supplies titles, years, directors and posters. The site keeps TMDB data for a maximum of 6 months, as TMDB's terms require. | |
 
 ### How a request works
@@ -47,7 +47,7 @@ flowchart LR
 2. The app signs the member in with Supabase Auth and gets a token.
 3. The app reads and writes tables directly with the Supabase client. Postgres checks each row against the rules for that member.
 4. Steps that change more than one table, such as starting a discussion, are database functions (`start_thread`, `save_viewing`, `import_viewings`). Each one runs as the member, so the same rules apply.
-5. To find a film that is not on the site yet, the app calls the `films` function. The function asks TMDB, and then saves a copy in the `films` table.
+5. Films combines TMDB Discover and title search with the local catalogue. The app caches result pages for ten minutes. Browsing does not add rows to `films`. The grid uses Camp Kino member scores only. TMDB limits each query to 500 pages, so use filters or search to reach more titles.
 
 ## Data
 
@@ -60,9 +60,10 @@ flowchart LR
 | `threads` | Discussion titles | Members |
 | `thread_films` | The film of each discussion (exactly one) | Members |
 | `posts` | Text, author, time, and the post that it replies to | Members |
-| `viewings` | Who saw which film, and when | Members |
+| `viewings` | Who saw which film, when, and an optional 1–10 score for that viewing | Members |
 | `private_notes` | The note and tags for one viewing | Only the author |
-| `film_ratings` | One score per member and film, from 1 to 10 | Members |
+| `legacy_film_ratings` | Scores without matching logs, kept until replaced by a rated viewing | Members |
+| `film_ratings` | Read-only view of each member’s latest rated viewing per film, ordered by date seen, creation time, then ID | Members |
 
 Private notes have their own table because other members can see that you saw a film, but only you can read your notes and tags.
 
@@ -95,15 +96,26 @@ Install the packages:
 npm install
 ```
 
-The site has three modes:
+### Local development
 
-| Command | Data | Needs |
-|---|---|---|
-| `npm run demo` | Sample data, kept in your browser only | Nothing. Add `TMDB_READ_TOKEN` to `.env.local` for film search and posters. |
-| `npm run dev` | The real Supabase project | `.env.local` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` |
-| `npm run dev:test` | A Supabase copy in Docker on your computer | Docker and the Supabase CLI, then `supabase start`. Settings in `.env.testcopy`. |
+Start Docker Desktop and install the Supabase CLI. Keep `TMDB_READ_TOKEN` in the ignored `.env.local` file for movie lookups. From the project root run
 
-Only names that start with `VITE_` reach the browser. Do not add `VITE_` to `TMDB_READ_TOKEN`.
+```bash
+npm run db:start
+supabase migration up --local
+npm run dev
+```
+
+Open [localhost:5173](http://localhost:5173) and choose **Sign in as test Guest**. The first Supabase start loads `supabase/seed.sql`. Later starts keep the local data. The [local mailbox](http://127.0.0.1:54324) catches test emails. Use `npm run seed` to regenerate the sample SQL, which does not reset the database.
+
+| Command | Data |
+|---|---|
+| `npm run dev` or `npm run dev:test` | Local Supabase in Docker. Vite gets the local API address and anonymous key from `supabase status`. Startup fails if local Supabase is missing. |
+| `npm run preview` | A separate preview build against the same local database. |
+| `npm run demo` | Browser-only sample data. No Docker required. |
+| `npm run build` | Production bundle using the hosting environment or ignored `.env.production.local` file. |
+
+Only production builds read `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` from the environment. Never prefix `TMDB_READ_TOKEN` or a service role key with `VITE_`.
 
 ## Tests
 

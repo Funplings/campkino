@@ -4,7 +4,7 @@
  */
 .site-shell {
   --site-header-height: 56px;
-  --site-bar-height: 60px;
+  --site-bar-height: 68px;
   --site-mark-size: 28px;
   /* The sidebar, open: room for the longest label and its count, and no more
      (TUI's own is 320px). Longer labels end in an ellipsis. */
@@ -131,7 +131,7 @@
   /* Keyboard focus never lands under the sticky header or bar (WCAG 2.4.11). */
   :root:has(.site-shell) {
     /* --site-header-height and --site-bar-height, which the root can't see: keep the three in step */
-    scroll-padding-block: calc(56px + var(--tui-spacing-md)) calc(60px + var(--tui-spacing-md));
+    scroll-padding-block: calc(56px + var(--tui-spacing-md)) calc(68px + env(safe-area-inset-bottom) + var(--tui-spacing-md));
   }
 
   .site-shell__content {
@@ -205,14 +205,24 @@
   outline-offset: calc(-1 * var(--tui-focus-ring-width));
 }
 
-.site-shell__sidebar[data-collapsed=true] .site-shell__top { padding: 0; }
-.site-shell__links { display: flex; flex-direction: column; gap: var(--tui-spacing-xxs); padding: var(--tui-spacing-md); }
-.site-shell__links a { color: var(--tui-color-fg); }
-.site-shell__links a[aria-current=page],
-.site-shell [data-site-search][aria-current=page] {
-  color: var(--tui-theme-primary-strong);
-  background: color-mix(in srgb, var(--tui-theme-primary-base) 13%, transparent);
-}
-.site-shell__member { margin-top: auto; border-top: 1px solid var(--tui-color-border); width: 100%; padding: var(--tui-spacing-md); }
 .site-shell__account { padding: 4px; min-width: 40px; border-radius: 50%; }
 .site-shell__content > .footer { margin-top: auto; }
+
+@media (max-width: 767px) {
+  .site-shell__header, .site-shell__bar { z-index: 3; }
+  .site-shell__brand { font-size: 17px; }
+  .site-shell__bar { padding-inline: 4px; }
+  .site-nav-bar a { font: 500 12px/1.25 system-ui, sans-serif; gap: 5px; }
+  .site-nav-bar a[aria-current='page'] {
+    color: var(--tui-theme-primary-strong);
+    box-shadow: none;
+  }
+  .site-nav-bar a .tui-icon {
+    box-sizing: content-box;
+    padding: 4px 16px;
+    border-radius: 20px;
+  }
+  .site-nav-bar a[aria-current='page'] .tui-icon {
+    background: color-mix(in srgb, var(--tui-theme-primary-base) 15%, transparent);
+  }
+}

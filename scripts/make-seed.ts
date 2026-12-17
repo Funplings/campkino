@@ -23,7 +23,6 @@ writeFileSync(new URL('../supabase/seed.sql', import.meta.url), [
   rows('public.thread_films (thread_id, film_id, position)', d.threads.flatMap((t) => t.filmIds.map((f, i) => `${id('t', t.id)}, ${id('f', f)}, ${i + 1}`))),
   rows('public.posts (id, thread_id, author_id, body, reply_to, created_at)', d.threads.flatMap((t) => t.posts.map((p) =>
     `${id('p', p.id)}, ${id('t', t.id)}, ${id('m', p.authorId)}, ${q(p.body)}, ${p.replyTo ? id('p', p.replyTo) : 'null'}, ${at(p.at)}`))),
-  rows('public.viewings (id, member_id, film_id, seen_on)', d.logs.map((l) => `${id('v', l.id)}, ${id('m', l.memberId)}, ${id('f', l.filmId)}, ${day(l.date)}`)),
+  rows('public.viewings (id, member_id, film_id, seen_on, score)', d.logs.map((l) => `${id('v', l.id)}, ${id('m', l.memberId)}, ${id('f', l.filmId)}, ${day(l.date)}, ${l.score ?? 'null'}`)),
   rows('public.private_notes (viewing_id, member_id, body, tags)', d.logs.filter((l) => l.note || l.tags.length).map((l) => `${id('v', l.id)}, ${id('m', l.memberId)}, ${q(l.note)}, array[${l.tags.map(q).join(', ')}]::text[]`)),
-  rows('public.film_ratings (member_id, film_id, score)', d.ratings.map((f) => `${id('m', f.memberId)}, ${id('f', f.filmId)}, ${f.score}`)),
 ].join('\n'));

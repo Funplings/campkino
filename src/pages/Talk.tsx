@@ -1,23 +1,20 @@
 import { Button } from '@tangible/ui';
 import { Link, useParams } from 'react-router-dom';
 import { Columns, MemberLink, NotFound, Panel, ThreadTable, useTitle } from '../components';
-import { sawWhen, useStore, useViewings } from '../store';
+import { sawWhen, useStore, useFilmViewings } from '../store';
 
 /** Where you land after logging a film: the conversation to join, or the one to start. */
 export function Talk() {
   const { id = '' } = useParams();
-  const { film, me, data, myLog, threadsFor } = useStore();
+  const { film, me, myLog, threadsFor } = useStore();
   const f = film(id);
-  const viewings = useViewings({ film_id: id });
+  const { viewers, logCount, isError } = useFilmViewings(id);
   useTitle(f ? `Talk about ${f.title}` : 'Not found');
   if (!f) return <NotFound what="This film" />;
 
   const mine = myLog(id);
-  const lastLog = (memberId: string) => viewings.find((v) => v.memberId === memberId);
   const threads = threadsFor(id);
-  const people = data.members
-    .filter((m) => m.id !== me.id && lastLog(m.id))
-    .sort((a, b) => (lastLog(b.id)?.date ?? '').localeCompare(lastLog(a.id)?.date ?? ''));
+  const people = viewers.filter(v => v.memberId !== me.id);
   const start = mine?.note ? `#/new?log=${mine.id}` : `#/new?film=${id}`;
 
   return (
@@ -26,19 +23,15 @@ export function Talk() {
       <Columns
         side={
           <Panel title="People who saw it">
-            {people.length === 0 && <p>You are the first.</p>}
+            {isError ? <p>Couldn’t load viewings.</p> : logCount === undefined ? <p>Loading viewings…</p> :
+              people.length === 0 && <p>{mine ? 'You are the first.' : 'No other viewers yet.'}</p>}
             <ul className="list">
-              {people.map((m) => {
-                const log = lastLog(m.id);
-                return (
-                  <li key={m.id}>
-                    <MemberLink id={m.id} avatar />
-                    <div className="meta">
-                      {log && `Saw it ${sawWhen(log.date)}`}
-                    </div>
-                  </li>
-                );
-              })}
+              {people.map(({ memberId, date }) => (
+                <li key={memberId}>
+                  <MemberLink id={memberId} avatar />
+                  <div className="meta">{date ? `Saw it ${sawWhen(date)}` : 'Rated without a log'}</div>
+                </li>
+              ))}
             </ul>
           </Panel>
         }

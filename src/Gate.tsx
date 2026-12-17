@@ -7,7 +7,7 @@ import { forgetInviteCode, inviteCode, keepInviteCode } from './invite';
 import { EMAIL, nameTaken } from './pages/Account';
 import { StoreProvider } from './store';
 import { NAME } from './name';
-import { must, supabase, SUPABASE_KEY, SUPABASE_URL } from './supabase';
+import { LOCAL_DB, must, supabase, SUPABASE_KEY, SUPABASE_URL } from './supabase';
 
 keepInviteCode();
 
@@ -99,6 +99,21 @@ function SignIn() {
     setSent(false);
   }
 
+  const signInGuest = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/local-guest', { method: 'POST' });
+      if (!response.ok) throw new Error();
+      const { token_hash } = await response.json();
+      await must(supabase.auth.verifyOtp({ type: 'email', token_hash }));
+    } catch {
+      setError('Could not sign in as Guest. Check that local Supabase is running with sample data.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const withGoogle = async () => {
     setLeaving(true);
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
@@ -167,6 +182,7 @@ function SignIn() {
         {login ? 'Create an account' : 'Sign in'}
       </button>
     </>}>
+      {LOCAL_DB && login && <Button label="Sign in as test Guest" onClick={signInGuest} disabled={busy} />}
       {mode === 'signup' && <p className="light">{inviteCode() ? 'You’ve been invited to join Camp Kino.' : 'Camp Kino is invite-only. Use your invited email address or open your invite link.'}</p>}
       {forgot && <p className="light">Enter your email to set a new password. You can also use this to set your first password.</p>}
       <form className="auth-form" key={mode} onSubmit={submit} noValidate>

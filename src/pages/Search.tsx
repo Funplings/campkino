@@ -1,3 +1,4 @@
+import { Button } from '@tangible/ui';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fold, ThreadTable, useTitle } from '../components';
 import { sameFilm, useStore } from '../store';
@@ -10,7 +11,7 @@ export function Search() {
   const has = (s?: string) => !!s && fold(s).includes(fold(q));
   useTitle(`Search: ${q}`);
 
-  const { films: found, pending, failed } = useTmdbSearch(q);
+  const { films: found, pending, failed, more: hasMore, fetching, next, retry } = useTmdbSearch(q);
   const films = data.films.filter((f) => has(f.title) || has(f.director));
   const more = [];
   for (const t of found) {
@@ -32,8 +33,9 @@ export function Search() {
           </ul>
         )}
         {pending ? <div className="empty" role="status">Searching…</div>
-          : failed ? <div className="empty">The full film list is not available now.</div>
+          : failed ? <div className="empty">The full film list is not available now. <Button variant="link" label="Try again" onClick={() => void retry()} /></div>
           : films.length + more.length === 0 && <div className="empty">No films found.</div>}
+        {hasMore && !failed && <div><Button variant="outline" label="Show more films" loading={fetching} onClick={() => void next()} /></div>}
       </section>
       <section className="stack-sm">
         <h2 className="h2">Discussions</h2>

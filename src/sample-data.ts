@@ -91,11 +91,11 @@ export function makeSeed() {
       { id: 'l3', memberId: 'you', filmId: 'graduate', date: day(10), note: 'Their faces on the bus. Watch it again before deciding.' },
       { id: 'l4', memberId: 'you', filmId: 'barry-lyndon', date: day(23), note: '' },
       { id: 'l5', memberId: 'you', filmId: 'blow-out', date: day(760), note: '' },
-      { id: 'l6', memberId: 'ines', filmId: 'conversation', date: day(2), note: '' },
-      { id: 'l7', memberId: 'theo', filmId: 'conversation', date: day(34), note: '' },
+      { id: 'l6', score: 9, memberId: 'ines', filmId: 'conversation', date: day(2), note: '' },
+      { id: 'l7', score: 8, memberId: 'theo', filmId: 'conversation', date: day(34), note: '' },
       { id: 'l8', memberId: 'theo', filmId: 'blow-out', date: day(5), note: '' },
       { id: 'l9', memberId: 'theo', filmId: 'klute', date: day(9), note: '' },
-      { id: 'l10', memberId: 'mara', filmId: 'conversation', date: day(2600), note: '' },
+      { id: 'l10', score: 10, memberId: 'mara', filmId: 'conversation', date: day(2600), note: '' },
       { id: 'l11', memberId: 'mara', filmId: 'graduate', date: day(4), note: '' },
       { id: 'l12', memberId: 'wren', filmId: 'cure', date: day(3), note: '' },
       { id: 'l13', memberId: 'wren', filmId: 'jeanne-dielman', date: day(8), note: '' },
@@ -107,11 +107,6 @@ export function makeSeed() {
       { id: 'l19', memberId: 'sam', filmId: 'cure', date: day(90), note: '' },
       { id: 'l20', memberId: 'mara', filmId: 'vertigo', date: day(55), note: '' },
     ].map((l) => ({ ...l, tags: tags[l.id] ?? [] })),
-    ratings: [
-      { memberId: 'ines', filmId: 'conversation', score: 9 },
-      { memberId: 'theo', filmId: 'conversation', score: 8 },
-      { memberId: 'mara', filmId: 'conversation', score: 10 },
-    ],
     threads: [
       thread('jeanne', 'I think Jeanne Dielman is a suspense film', ['jeanne-dielman'], [
         ['wren', 120, 'By the second evening I was watching a pot of potatoes the way I would watch a bomb under a table. Nothing has happened, and I know exactly what it would look like if something did. Is there a better definition of suspense?'],

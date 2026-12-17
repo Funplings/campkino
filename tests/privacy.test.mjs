@@ -23,7 +23,7 @@ const sql = (text) => execFileSync('docker', ['exec', '-i', 'supabase_db_betterb
 
 const run = randomUUID().slice(0, 8);
 const address = (who) => `${who}-${run}@example.test`;
-const TABLES = ['members', 'films', 'threads', 'thread_films', 'posts', 'viewings', 'private_notes', 'film_ratings', 'talk_flags', 'invites', 'invite_links'];
+const TABLES = ['members', 'films', 'threads', 'thread_films', 'posts', 'viewings', 'private_notes', 'film_ratings', 'legacy_film_ratings', 'watchlist', 'talk_flags', 'invites', 'invite_links'];
 
 /** Signs in the way that a person does: with the one-time token from the email. */
 async function signIn(who) {
@@ -110,27 +110,74 @@ test('Members can read threads, and see who saw a film', async () => {
   assert.equal(ok(await bob.from('talk_flags').select().eq('film_id', film)).length, 1);
 });
 
-test('One rating per film and member, editable only by its author', async () => {
-  const rate = (client, rating) => client.rpc('rate_film', { target: film, rating });
-  const scores = async () => ok(await bob.from('film_ratings').select('score').eq('film_id', film)).map(r => r.score);
-  ok(await rate(alice, 1));
-  assert.deepEqual(await scores(), [1]);
-  ok(await rate(alice, 10));
-  for (const invalid of [0, 11]) assert.ok((await rate(alice, invalid)).error);
-  no(await bob.from('film_ratings').update({ score: 3 }).eq('member_id', alice.id).select(), 'change another rating');
-  no(await bob.from('film_ratings').delete().eq('member_id', alice.id).select(), 'delete another rating');
-  assert.ok((await rate(carol, 4)).error);
-  assert.deepEqual(await scores(), [10]);
-  const v = randomUUID();
-  const save = rating => bob.rpc('save_rated_viewing', { viewing_id: v, film_id: film, seen_on: '2026-01-03', note: '', tags: [], rating });
-  assert.ok((await save(11)).error);
-  assert.deepEqual(ok(await bob.from('viewings').select().eq('id', v)), []);
-  ok(await save(7));
-  assert.deepEqual((await scores()).sort((a, b) => a - b), [7, 10]);
-  ok(await rate(bob, null));
-  ok(await rate(alice, null));
+test('Watchlists are private, deduplicated and shared across sign-ins', async () => {
+  const save = c => c.from('watchlist').upsert([{ film_id: film }], { ignoreDuplicates: true });
+  const list = c => c.from('watchlist').select('film_id').eq('film_id', film);
+  const remove = c => c.from('watchlist').delete().eq('film_id', film).select();
+  no(await save(carol), 'non-member saves');
+  no(await bob.from('watchlist').insert({ member_id: alice.id, film_id: film }).select(), 'save as another member');
+  ok(await save(alice));
+  ok(await save(alice));
+  const second = await signIn('alice');
+  assert.deepEqual(ok(await list(second)), [{ film_id: film }]);
+  assert.deepEqual(ok(await list(bob)), []);
+  assert.deepEqual(ok(await remove(bob)), []);
+  ok(await save(bob));
+  assert.equal(ok(await remove(second)).length, 1);
+  assert.deepEqual(ok(await list(alice)), []);
+  assert.equal(ok(await remove(bob)).length, 1);
+});
+
+test('Viewing history keeps one current vote per member by date seen', async () => {
+  const save = (client, id, date, rating) => client.rpc('save_rated_viewing', {
+    viewing_id: id, film_id: film, seen_on: date, note: '', tags: [], rating,
+  });
+  const scores = async () => ok(await bob.from('film_ratings').select('score').eq('film_id', film))
+    .map(r => r.score).sort((a, b) => a - b);
+  const older = randomUUID(), newer = randomUUID(), repeat = randomUUID(), other = randomUUID();
+  assert.ok((await bob.from('film_ratings').insert({ film_id: film, score: 5 })).error);
+  assert.ok((await bob.from('legacy_film_ratings').insert({ film_id: film, score: 5 })).error);
+  assert.ok((await save(carol, older, '2026-01-01', 4)).error);
+  for (const invalid of [0, 11]) assert.ok((await save(bob, older, '2026-01-01', invalid)).error);
+  assert.deepEqual(ok(await bob.from('viewings').select().eq('id', older)), []);
+
+  ok(await save(alice, other, '2026-02-01', 10));
+  ok(await save(bob, newer, '2026-03-01', 8));
+  ok(await save(bob, older, '2026-01-01', 6));
+  ok(await save(bob, older, '2026-01-01', 7));
+  assert.deepEqual(await scores(), [8, 10]);
+  no(await alice.from('viewings').update({ score: 1 }).eq('id', newer).select(), 'edit another score');
+  assert.ok((await save(alice, newer, '2026-03-01', 1)).error);
+  ok(await save(bob, repeat, '2026-04-01', null));
+  assert.deepEqual(await scores(), [8, 10]);
+  ok(await save(bob, repeat, '2026-03-01', 9));
+  ok(await save(bob, newer, '2026-03-01', 5));
+  assert.deepEqual(await scores(), [9, 10], 'same day uses creation order');
+  assert.deepEqual(ok(await bob.from('viewings').select('score').in('id', [older, newer, repeat])
+    .order('seen_on').order('created_at')).map(v => v.score), [7, 5, 9]);
+  ok(await save(bob, repeat, '2026-03-01', null));
+  assert.deepEqual(await scores(), [5, 10]);
+  ok(await save(bob, newer, '2025-12-01', 5));
+  assert.deepEqual(await scores(), [7, 10]);
+  ok(await bob.from('viewings').delete().in('id', [older, newer, repeat]));
+  ok(await alice.from('viewings').delete().eq('id', other));
   assert.deepEqual(await scores(), []);
-  ok(await bob.from('viewings').delete().eq('id', v));
+});
+
+test('An unmatched legacy vote survives an unrated log until replaced', async () => {
+  sql(`insert into public.legacy_film_ratings (member_id, film_id, score) values ('${bob.id}', '${film}', 6)`);
+  const id = randomUUID();
+  const save = rating => bob.rpc('save_rated_viewing', {
+    viewing_id: id, film_id: film, seen_on: '2026-01-03', note: '', tags: [], rating,
+  });
+  const scores = async () => ok(await alice.from('film_ratings').select('score').eq('film_id', film));
+  ok(await save(null));
+  assert.deepEqual(await scores(), [{ score: 6 }]);
+  ok(await save(8));
+  assert.deepEqual(await scores(), [{ score: 8 }]);
+  ok(await save(null));
+  assert.deepEqual(await scores(), []);
+  ok(await bob.from('viewings').delete().eq('id', id));
 });
 
 test('Private notes: only the author reads them', async () => {

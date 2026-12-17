@@ -6,7 +6,7 @@ import { filmService } from './tmdb';
 import type { Film, FilmRating, Log, Member, Thread } from './types';
 
 /** The whole site with sample data, in this browser only. No sign-in and no server. */
-type Data = { films: Film[]; members: Omit<Member, 'owner'>[]; logs: Log[]; ratings: FilmRating[]; threads: Thread[]; meId: string };
+type Data = { films: Film[]; members: Omit<Member, 'owner'>[]; logs: Log[]; legacyRatings?: FilmRating[]; threads: Thread[]; meId: string };
 
 const KEY = 'film-forum-v1';
 const OWNER = 'you';
@@ -16,12 +16,18 @@ function load(): Data {
   try {
     const saved = localStorage.getItem(KEY);
     if (saved) {
-      const data = JSON.parse(saved) as Data;
+      const { ratings = [], ...data } = JSON.parse(saved) as Data & { ratings?: FilmRating[] };
+      // Migrate the old single score to the newest viewing once.
+      const ordered = [...data.logs].sort(newest);
+      for (const rating of ratings) {
+        const log = ordered.find(l => l.memberId === rating.memberId && l.filmId === rating.filmId);
+        if (log) log.score = rating.score;
+        else (data.legacyRatings ??= []).push(rating);
+      }
       // Saved before there were tags.
       const sample = new Map(makeSeed().logs.map((l) => [l.id, l.tags]));
       return {
         ...data,
-        ratings: data.ratings ?? [],
         logs: data.logs.map((l) => ({ ...l, tags: l.tags ?? sample.get(l.id) ?? [] })),
         // Saved when a discussion could have more than one film. Now each one belongs to its first film.
         threads: data.threads.map((t) => ({ ...t, filmIds: t.filmIds.slice(0, 1) })),
@@ -57,11 +63,13 @@ export function Demo({ children }: { children: ReactNode }) {
     const members = data.members.map((m): Member => ({ ...m, owner: m.id === OWNER }));
     const me = members.find((m) => m.id === data.meId) ?? members[0];
     const logs = data.logs.filter((l) => l.memberId === me.id).sort(newest);
-    function rated(d: Data, filmId: string, score?: number | null) {
-      if (score === undefined) return d.ratings;
-      const others = d.ratings.filter(r => r.memberId !== me.id || r.filmId !== filmId);
-      return score === null ? others : [...others, { memberId: me.id, filmId, score }];
+    // Match the film_ratings view, including ratings from before logging was required.
+    const current = new Map<string, FilmRating>();
+    for (const { memberId, filmId, score } of [...data.logs].sort(newest)) {
+      const key = `${memberId}:${filmId}`;
+      if (score && !current.has(key)) current.set(key, { memberId, filmId, score });
     }
+    const ratings = [...current.values(), ...(data.legacyRatings ?? [])];
 
     const actions: Actions = {
       addFilm: async (title, year) => {
@@ -83,14 +91,18 @@ export function Demo({ children }: { children: ReactNode }) {
         setData((d) => ({ ...d, films: d.films.map((x) => (x.id === filmId ? { ...x, tmdbId: t.tmdb_id, director: x.director ?? t.director ?? undefined, poster: t.poster ?? undefined, tmdbAt: Date.now(), ...facts(t) } : x)) }));
       },
       saveLog: async (input, rating) => setData((d) => {
-        const log: Log = { id: input.id ?? uid(), memberId: me.id, filmId: input.filmId, date: input.date, note: input.note.trim(), tags: input.tags };
+        const previous = d.logs.find(l => l.id === input.id);
+        const log: Log = {
+          ...input, id: input.id ?? uid(), memberId: me.id, note: input.note.trim(),
+          createdAt: previous ? previous.createdAt : new Date().toISOString(),
+          score: rating === undefined ? previous?.score : rating ?? undefined,
+        };
         return {
           ...d,
           logs: [...d.logs.filter((l) => l.id !== log.id), log],
-          ratings: rated(d, input.filmId, rating),
+          legacyRatings: d.legacyRatings?.filter(r => !log.score || r.memberId !== me.id || r.filmId !== log.filmId),
         };
       }),
-      rateFilm: async (filmId, rating) => setData(d => ({ ...d, ratings: rated(d, filmId, rating) })),
       addThread: async (title, filmId, body) => {
         const id = uid();
         setData((d) => ({ ...d, threads: [...d.threads, { id, title: title.trim(), filmIds: [filmId], posts: [{ id: uid(), authorId: me.id, at: Date.now(), body: body.trim() }] }] }));
@@ -123,7 +135,7 @@ export function Demo({ children }: { children: ReactNode }) {
         reset: () => { setData(makeSeed()); return () => setData(data); },
       },
     };
-    return { ...views({ ...data, members, logs }, me), ...actions };
+    return { ...views({ ...data, members, logs, ratings }, me), ...actions };
   }, [data]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

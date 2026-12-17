@@ -86,8 +86,8 @@ export function ThreadTable({ threads, label, films = true, empty }: { threads: 
           )}
           <div className="thread-cell__text">
             <Link to={`/discussion/${t.id}`} className="thread-title">{t.title}</Link>
-            <div className="meta">by <MemberLink id={t.posts[0].authorId} /> » {dateTime(t.posts[0].at)}</div>
-            {films && <div className="meta"><FilmLinks ids={t.filmIds} /></div>}
+            <div className="meta">by <MemberLink id={t.posts[0].authorId} /><span className="thread-date"> » {dateTime(t.posts[0].at)}</span></div>
+            {films && <div className="meta thread-films"><FilmLinks ids={t.filmIds} /></div>}
             <div className="meta thread-cell__mobile">
               {t.posts.length - 1} {t.posts.length === 2 ? 'reply' : 'replies'} · {ago(lastPost(t))}
             </div>
@@ -113,7 +113,7 @@ export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '
 
 const TMDB = 'tmdb:';
 
-/** Tangible's comboboxes leave filtering to the app. Films on our list come first, then the rest of TMDB. */
+/** Tangible's comboboxes leave filtering to the app. Keep TMDB relevance and include hand-entered titles. */
 export function useFilmOptions(query: string) {
   const { data, filmName, addTmdbFilm } = useStore();
   const { films: found, pending, failed } = useTmdbSearch(query);
@@ -127,12 +127,14 @@ export function useFilmOptions(query: string) {
       .map((f) => ({ id: f.id, label: filmName(f.id) }));
   }, [data.films, filmName, query]);
 
-  const options = [...ours];
+  const options: typeof ours = [];
   for (const t of found) {
     const known = sameFilm(data.films, t);
     const id = known?.id ?? `${TMDB}${t.tmdbId}`;
     if (!options.some((o) => o.id === id)) options.push({ id, label: known ? filmName(known.id) : `${t.title} (${t.year})` });
   }
+  const matched = new Set(options.map(o => o.id));
+  options.push(...ours.filter(o => !matched.has(o.id)));
   /** Turns a chosen option into one of our films. */
   const choose = async (id: string) => (id.startsWith(TMDB) ? addTmdbFilm(Number(id.slice(TMDB.length))) : id);
   const status = pending ? 'Searching…' : failed ? 'The full film list is not available now' : options.length ? undefined : 'No films found';
@@ -250,7 +252,7 @@ export function NotFound({ what }: { what: string }) {
   return (
     <div className="stack">
       <h1 className="h1">{what} was not found</h1>
-      <div><Button href="#/" label="Back to discussions" variant="outline" /></div>
+      <div><Button href="#/discussions" label="Back to discussions" variant="outline" /></div>
     </div>
   );
 }

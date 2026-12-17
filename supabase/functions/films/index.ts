@@ -1,12 +1,14 @@
 // deno-lint-ignore-file no-explicit-any
 /**
  * The film service. It keeps the TMDB token out of the browser, and only members can use it.
+ *   { catalog: { query: "", page: 1 } }  browse or search without saving films
  *   { search: "cure 1997" }  films that match
  *   { tmdbId: 36095 }        our copy of this TMDB film. Adds it if it is new.
  *   { filmId: "..." }        our copy of this film, with the director, poster, genres, country, language,
  *                            runtime and top cast when TMDB has them
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { validCatalog } from './catalog.ts';
 import { tmdbWith } from './tmdb.ts';
 
 const FRESH = 150 * 86_400_000; // TMDB lets us keep its data for 6 months.
@@ -80,11 +82,13 @@ Deno.serve(async (req) => {
     if (!(await isMember(req))) return send(403, { error: 'Only members can use this' });
     if (!token) return send(503, { error: 'TMDB_READ_TOKEN is not set' });
     const ask = await req.json().catch(() => ({}));
+    if (ask.catalogOptions === true) return send(200, await tmdb.catalogOptions());
+    if (validCatalog(ask.catalog)) return send(200, await tmdb.catalog(ask.catalog));
     if (Number.isInteger(ask.overview) && ask.overview > 0 && ask.overview < 2 ** 31) return send(200, await tmdb.overview(ask.overview));
     if (typeof ask.search === 'string') return send(200, await tmdb.search(ask.search));
     if (Number.isInteger(ask.tmdbId) && ask.tmdbId > 0 && ask.tmdbId < 2 ** 31) return send(200, await openTmdb(ask.tmdbId));
     if (typeof ask.filmId === 'string' && /^[\da-f-]{36}$/i.test(ask.filmId)) return send(200, await openFilm(ask.filmId));
-    return send(400, { error: 'Send search, tmdbId or filmId' });
+    return send(400, { error: 'Send catalog, search, tmdbId or filmId' });
   } catch (e) {
     console.error('[films]', e instanceof Error ? e.message : e);
     return send(502, { error: 'The film service is not available' });

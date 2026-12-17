@@ -166,3 +166,12 @@
   flex-wrap: wrap;
   gap: var(--tui-spacing-xs);
 }
+
+@media (max-width: 767px) {
+  .film-listing__search { flex-basis: 100%; }
+  .film-listing__bar > button { flex: 1 0 100px; padding-inline: 10px; }
+  .film-listing__sort { flex: 1.5 0 160px; min-width: 0; }
+  .film-listing__sort-label { display: none; }
+  .film-listing__sort .tui-select__trigger { width: 100%; min-width: 0; }
+  .film-listing { --film-listing-card: min(42%, 155px); }
+}

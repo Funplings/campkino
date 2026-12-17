@@ -28,11 +28,11 @@ export const LENGTHS: { value: FilmLength; label: string; test: (minutes: number
 
 export const SCORES = [9, 8, 7, 6];
 
-export type FilmSort = 'popular' | 'score' | 'newest' | 'title';
+export type FilmSort = 'popular' | 'discussed' | 'score' | 'newest' | 'title';
 
-/** Camp Kino change: "popular" is labelled for what it is here, the films talked about most */
 export const SORTS: { value: FilmSort; label: string }[] = [
-  { value: 'popular', label: 'Most discussed' },
+  { value: 'popular', label: 'Most popular' },
+  { value: 'discussed', label: 'Most discussed' },
   { value: 'score', label: 'Highest rated' },
   { value: 'newest', label: 'Newest' },
   { value: 'title', label: 'Title, A to Z' },
@@ -86,7 +86,7 @@ export function filterFilms(
 
 /** `popular` is the order the films came in */
 export function sortFilms(films: ListedFilm[], sort: FilmSort) {
-  if (sort === 'popular') return films;
+  if (sort === 'popular' || sort === 'discussed') return films;
   const sorted = [...films];
   if (sort === 'score') sorted.sort((a, b) => (b.score?.average ?? 0) - (a.score?.average ?? 0));
   if (sort === 'newest') sorted.sort((a, b) => b.year - a.year);

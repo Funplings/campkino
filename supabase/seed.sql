@@ -125,27 +125,27 @@ insert into public.posts (id, thread_id, author_id, body, reply_to, created_at) 
   ('f9b812c9-fca8-852e-cac6-ff5e36fd0285', 'e086595e-5d73-c199-3e65-1944d406b331', 'ea4702fb-cfba-7585-4619-7d5fad3be200', 'Her voice keeps getting taken from her and played back. Then the last thing we hear is her, contradicting what we''re looking at. I think she gets the film back in that moment.', null, now() - interval '792000 seconds'),
   ('9c42e33c-78a3-0baa-8348-c23e2b83cae8', 'e086595e-5d73-c199-3e65-1944d406b331', '55054762-7c89-ca4a-5162-4283cfd9d62e', 'Or she has become one more recording laid over a picture. I go back and forth.', 'f9b812c9-fca8-852e-cac6-ff5e36fd0285', now() - interval '720000 seconds');
 
-insert into public.viewings (id, member_id, film_id, seen_on) values
-  ('fa3c71cb-9e78-cebe-aea0-812633e9270e', '247ac265-e840-7d84-989a-4b5f94d7a8e1', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', current_date - 1),
-  ('e1d876ff-8ed7-dc1a-0480-020132502136', '247ac265-e840-7d84-989a-4b5f94d7a8e1', 'a004a5a0-e994-07b6-7e6c-c5ad8d80ba18', current_date - 6),
-  ('4994bc24-cfff-7ddc-d536-ce40ce575979', '247ac265-e840-7d84-989a-4b5f94d7a8e1', '2933b79d-7154-2bae-c284-f5eefa36bfa4', current_date - 10),
-  ('65467a31-95e3-5169-a2f7-2ee207b64705', '247ac265-e840-7d84-989a-4b5f94d7a8e1', '27c8bba1-6468-0910-9171-e071f544b19e', current_date - 23),
-  ('9126d97a-b038-71f1-68a8-fe9231344ad8', '247ac265-e840-7d84-989a-4b5f94d7a8e1', '61890221-b4f0-cbfd-cb05-9e1622a3d50b', current_date - 760),
-  ('b8341fbb-dc0d-1f47-eb57-3cb1ea7abf7a', '7980de98-3adc-bd02-6081-d96ae75a4ec6', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', current_date - 2),
-  ('66e7d92b-d550-7dff-333a-731caf072d5e', 'ea4702fb-cfba-7585-4619-7d5fad3be200', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', current_date - 34),
-  ('3b558ab0-e0f9-21e3-58f0-07bd4bbb359b', 'ea4702fb-cfba-7585-4619-7d5fad3be200', '61890221-b4f0-cbfd-cb05-9e1622a3d50b', current_date - 5),
-  ('ab5f73fe-ffd9-f5d9-1678-c08ed7f47843', 'ea4702fb-cfba-7585-4619-7d5fad3be200', 'c1fdf959-d350-f8fa-b6bf-1f675995d2cc', current_date - 9),
-  ('0d284da9-4752-9838-655b-5193bfe4e9ed', '55054762-7c89-ca4a-5162-4283cfd9d62e', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', current_date - 2600),
-  ('4e9d3cd0-3b95-bbf5-a6b4-57df4c79275f', '55054762-7c89-ca4a-5162-4283cfd9d62e', '2933b79d-7154-2bae-c284-f5eefa36bfa4', current_date - 4),
-  ('1171d2d5-917a-b372-1a37-d3bf2809c1d3', 'be49c3b3-cac1-67f1-eb04-b79ce7a8cc44', '11fa3492-bfcf-8ba7-d4ef-ffa42e83a591', current_date - 3),
-  ('d0aa16b2-f653-4e19-61f1-3a69f2c3d373', 'be49c3b3-cac1-67f1-eb04-b79ce7a8cc44', 'a004a5a0-e994-07b6-7e6c-c5ad8d80ba18', current_date - 8),
-  ('02d49e2e-c795-0541-9044-3edd41880c41', '3f53e160-b37f-0ff0-bcfc-654ac37567a8', '27c8bba1-6468-0910-9171-e071f544b19e', current_date - 7),
-  ('3eac1566-9a3e-f8f5-3a27-4ec3a3192fd0', '3f53e160-b37f-0ff0-bcfc-654ac37567a8', '80785b0f-ae9c-3719-61ee-43c4e828ce56', current_date - 40),
-  ('73d53ed9-c66f-9217-2c68-451c7a0032a5', '41bd15c1-1535-52b9-0cf7-74d8f73e0a49', 'f1b79c9a-5c10-970b-8c8c-5918b10b1d77', current_date - 240),
-  ('c813798d-4daa-323c-1be8-b3927b806c6e', '41bd15c1-1535-52b9-0cf7-74d8f73e0a49', 'b4302493-8c2d-4deb-c16b-5eb7fcc9cd9b', current_date - 15),
-  ('c8a91cb0-e463-9125-4098-a860feddca3c', '7980de98-3adc-bd02-6081-d96ae75a4ec6', 'a004a5a0-e994-07b6-7e6c-c5ad8d80ba18', current_date - 300),
-  ('49cd0b17-b63b-8674-7d93-0387786199e8', '41bd15c1-1535-52b9-0cf7-74d8f73e0a49', '11fa3492-bfcf-8ba7-d4ef-ffa42e83a591', current_date - 90),
-  ('5e7c6de8-0770-bd11-f041-6804a8022b97', '55054762-7c89-ca4a-5162-4283cfd9d62e', '852ce194-edc8-feff-c381-a8ff541ad006', current_date - 55);
+insert into public.viewings (id, member_id, film_id, seen_on, score) values
+  ('fa3c71cb-9e78-cebe-aea0-812633e9270e', '247ac265-e840-7d84-989a-4b5f94d7a8e1', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', current_date - 1, null),
+  ('e1d876ff-8ed7-dc1a-0480-020132502136', '247ac265-e840-7d84-989a-4b5f94d7a8e1', 'a004a5a0-e994-07b6-7e6c-c5ad8d80ba18', current_date - 6, null),
+  ('4994bc24-cfff-7ddc-d536-ce40ce575979', '247ac265-e840-7d84-989a-4b5f94d7a8e1', '2933b79d-7154-2bae-c284-f5eefa36bfa4', current_date - 10, null),
+  ('65467a31-95e3-5169-a2f7-2ee207b64705', '247ac265-e840-7d84-989a-4b5f94d7a8e1', '27c8bba1-6468-0910-9171-e071f544b19e', current_date - 23, null),
+  ('9126d97a-b038-71f1-68a8-fe9231344ad8', '247ac265-e840-7d84-989a-4b5f94d7a8e1', '61890221-b4f0-cbfd-cb05-9e1622a3d50b', current_date - 760, null),
+  ('b8341fbb-dc0d-1f47-eb57-3cb1ea7abf7a', '7980de98-3adc-bd02-6081-d96ae75a4ec6', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', current_date - 2, 9),
+  ('66e7d92b-d550-7dff-333a-731caf072d5e', 'ea4702fb-cfba-7585-4619-7d5fad3be200', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', current_date - 34, 8),
+  ('3b558ab0-e0f9-21e3-58f0-07bd4bbb359b', 'ea4702fb-cfba-7585-4619-7d5fad3be200', '61890221-b4f0-cbfd-cb05-9e1622a3d50b', current_date - 5, null),
+  ('ab5f73fe-ffd9-f5d9-1678-c08ed7f47843', 'ea4702fb-cfba-7585-4619-7d5fad3be200', 'c1fdf959-d350-f8fa-b6bf-1f675995d2cc', current_date - 9, null),
+  ('0d284da9-4752-9838-655b-5193bfe4e9ed', '55054762-7c89-ca4a-5162-4283cfd9d62e', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', current_date - 2600, 10),
+  ('4e9d3cd0-3b95-bbf5-a6b4-57df4c79275f', '55054762-7c89-ca4a-5162-4283cfd9d62e', '2933b79d-7154-2bae-c284-f5eefa36bfa4', current_date - 4, null),
+  ('1171d2d5-917a-b372-1a37-d3bf2809c1d3', 'be49c3b3-cac1-67f1-eb04-b79ce7a8cc44', '11fa3492-bfcf-8ba7-d4ef-ffa42e83a591', current_date - 3, null),
+  ('d0aa16b2-f653-4e19-61f1-3a69f2c3d373', 'be49c3b3-cac1-67f1-eb04-b79ce7a8cc44', 'a004a5a0-e994-07b6-7e6c-c5ad8d80ba18', current_date - 8, null),
+  ('02d49e2e-c795-0541-9044-3edd41880c41', '3f53e160-b37f-0ff0-bcfc-654ac37567a8', '27c8bba1-6468-0910-9171-e071f544b19e', current_date - 7, null),
+  ('3eac1566-9a3e-f8f5-3a27-4ec3a3192fd0', '3f53e160-b37f-0ff0-bcfc-654ac37567a8', '80785b0f-ae9c-3719-61ee-43c4e828ce56', current_date - 40, null),
+  ('73d53ed9-c66f-9217-2c68-451c7a0032a5', '41bd15c1-1535-52b9-0cf7-74d8f73e0a49', 'f1b79c9a-5c10-970b-8c8c-5918b10b1d77', current_date - 240, null),
+  ('c813798d-4daa-323c-1be8-b3927b806c6e', '41bd15c1-1535-52b9-0cf7-74d8f73e0a49', 'b4302493-8c2d-4deb-c16b-5eb7fcc9cd9b', current_date - 15, null),
+  ('c8a91cb0-e463-9125-4098-a860feddca3c', '7980de98-3adc-bd02-6081-d96ae75a4ec6', 'a004a5a0-e994-07b6-7e6c-c5ad8d80ba18', current_date - 300, null),
+  ('49cd0b17-b63b-8674-7d93-0387786199e8', '41bd15c1-1535-52b9-0cf7-74d8f73e0a49', '11fa3492-bfcf-8ba7-d4ef-ffa42e83a591', current_date - 90, null),
+  ('5e7c6de8-0770-bd11-f041-6804a8022b97', '55054762-7c89-ca4a-5162-4283cfd9d62e', '852ce194-edc8-feff-c381-a8ff541ad006', current_date - 55, null);
 
 insert into public.private_notes (viewing_id, member_id, body, tags) values
   ('fa3c71cb-9e78-cebe-aea0-812633e9270e', '247ac265-e840-7d84-989a-4b5f94d7a8e1', 'He ruins his own apartment looking for the microphone. Is the film sorry for him? I can''t tell if he deserves it.', array['70s', 'paranoia']::text[]),
@@ -153,8 +153,3 @@ insert into public.private_notes (viewing_id, member_id, body, tags) values
   ('4994bc24-cfff-7ddc-d536-ce40ce575979', '247ac265-e840-7d84-989a-4b5f94d7a8e1', 'Their faces on the bus. Watch it again before deciding.', array[]::text[]),
   ('65467a31-95e3-5169-a2f7-2ee207b64705', '247ac265-e840-7d84-989a-4b5f94d7a8e1', '', array['70s']::text[]),
   ('9126d97a-b038-71f1-68a8-fe9231344ad8', '247ac265-e840-7d84-989a-4b5f94d7a8e1', '', array['paranoia']::text[]);
-
-insert into public.film_ratings (member_id, film_id, score) values
-  ('7980de98-3adc-bd02-6081-d96ae75a4ec6', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', 9),
-  ('ea4702fb-cfba-7585-4619-7d5fad3be200', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', 8),
-  ('55054762-7c89-ca4a-5162-4283cfd9d62e', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', 10);

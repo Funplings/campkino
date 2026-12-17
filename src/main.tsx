@@ -26,7 +26,8 @@ createRoot(document.getElementById('root')!).render(
       <ToastProvider placement="bottom" duration={6000}>
         <HashRouter>
           <Suspense><Site><App /></Site></Suspense>
-          {import.meta.env.MODE !== 'demo' && <Visits />}
+          {import.meta.env.LOCAL_DB && <div className="local-db-label">Local dev · Test data</div>}
+          {import.meta.env.PROD && !import.meta.env.LOCAL_DB && import.meta.env.MODE !== 'demo' && <Visits />}
         </HashRouter>
       </ToastProvider>
     </QueryClientProvider>

@@ -8,6 +8,7 @@ import { StatsPage } from './pages/Stats';
 import { FilmBoard } from './pages/FilmBoard';
 import SiteShell from './patterns/shared/SiteShell';
 import { Films } from './pages/Films';
+import { Discussions } from './pages/Discussions';
 import { Home } from './pages/Home';
 import { LogFilm } from './pages/LogFilm';
 import { MemberPage } from './pages/Member';
@@ -84,6 +85,7 @@ export function App() {
     <SiteShell key={me.id} account={trigger => <AccountMenu trigger={trigger} />}>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/discussions" element={<Discussions />} />
         <Route path="/films" element={<Films />} />
         <Route path="/log" element={<LogFilm />} />
         <Route path="/film/:id" element={<FilmBoard />} />
