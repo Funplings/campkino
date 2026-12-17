@@ -1,4 +1,4 @@
-import { Avatar, Button, Card, Chip, Dropdown, IconButton, Textarea } from '@tangible/ui';
+import { Avatar, Button, Card, Dropdown, IconButton, Textarea } from '@tangible/ui';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Columns, FilmLinks, MemberLink, NotFound, Panel, Poster, useAct, useDetails, useTitle } from '../components';
@@ -84,7 +84,7 @@ function ThreadView({ t }: { t: Thread }) {
                 })}
               </div>
               <div className="stack-sm">
-                <div className="meta post__head"><Chip size="sm" theme="warning">Spoilers</Chip>{ago(opener.at)}</div>
+                <div className="meta">{ago(opener.at)}</div>
                 <h1 className="h1">{t.title}</h1>
                 <div><MemberLink id={opener.authorId} avatar /></div>
               </div>

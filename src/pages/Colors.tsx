@@ -6,7 +6,7 @@ import { NotFound, Panel, ThreadTable, useTitle } from '../components';
 import { useStore } from '../store';
 
 const MAIN: [Main, string][] = [
-  ['accent', 'Accent'], ['second', 'Second color'], ['paper', 'Paper'], ['warning', 'Spoilers'], ['success', 'Success'], ['danger', 'Errors'],
+  ['accent', 'Accent'], ['second', 'Second color'], ['paper', 'Paper'], ['warning', 'Warnings'], ['success', 'Success'], ['danger', 'Errors'],
 ];
 
 const steps = (name: string) => ['subtlest', 'subtle', 'soft', 'base', 'strong', 'stronger'].map((s): [string, string] => [`--tui-theme-${name}-${s}`, s]);
@@ -15,7 +15,7 @@ const PALETTES: [string, [string, string][]][] = [
   ['Text', [['--tui-color-fg', 'main'], ['--tui-color-fg-secondary', 'secondary'], ['--tui-color-fg-muted', 'muted'], ['--tui-theme-primary-on-base', 'on accent']]],
   ['Accent', steps('primary')],
   ['Second color', steps('secondary')],
-  ['Spoilers', steps('warning')],
+  ['Warnings', steps('warning')],
   ['Success', steps('success')],
   ['Errors', steps('danger')],
 ];
@@ -193,7 +193,6 @@ function ColorLab() {
                 <Button variant="outline" label="Rate film" />
                 <Button theme="secondary" label="Second" />
                 <Button variant="ghost" label="Log a film" />
-                <Chip theme="warning">Spoilers</Chip>
                 <Chip>The Conversation</Chip>
               </div>
               <Field error>
