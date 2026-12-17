@@ -1,0 +1,212 @@
+/*
+ * The frame's structural numbers are local properties, not theme values.
+ * Every colour, space and radius is a --tui-* token.
+ */
+.site-shell {
+  --site-header-height: 56px;
+  --site-bar-height: 60px;
+  --site-mark-size: 28px;
+  /* The sidebar, open: room for the longest label and its count, and no more
+     (TUI's own is 320px). Longer labels end in an ellipsis. */
+  --site-side-width: 15rem;
+  /* TUI's tray: one 40px row with the sidebar's padding either side. The
+     mark and the site's name line up with it. */
+  --site-tray-row: 2.5rem;
+  --site-tray-gutter: var(--tui-spacing-md);
+  /* The widest the site's name can be in the open sidebar: fixed, so it
+     doesn't reflow while the sidebar's width changes */
+  --site-label-max: calc(
+    var(--site-side-width) - 2 * var(--site-tray-gutter) - var(--site-tray-row) - var(--tui-spacing-md)
+  );
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--tui-color-bg-surface);
+  color: var(--tui-color-fg);
+}
+
+.site-shell__side {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100dvh;
+}
+
+.site-shell__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tui-spacing-xs);
+  min-inline-size: 0;
+  border-radius: var(--tui-radius-md);
+  color: inherit;
+  font-size: var(--tui-typography-size-md);
+  font-weight: var(--tui-typography-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.site-shell__brand:focus-visible {
+  outline: var(--tui-focus-ring-width) solid var(--tui-color-focus-ring);
+  outline-offset: var(--tui-focus-ring-offset);
+}
+
+.site-shell__mark {
+  display: grid;
+  place-items: center;
+  font: bold 14px 'Source Serif 4 Variable', serif;
+  color: var(--tui-color-bg);
+  flex: none;
+  inline-size: var(--site-mark-size);
+  block-size: var(--site-mark-size);
+  border-radius: var(--tui-radius-md);
+  background: var(--tui-color-fg);
+}
+
+/*
+ * The sidebar is a collapsible Tangible UI Sidebar with a NavMenu in it, so
+ * the tray is TUI's own icon rail, in TUI's own look: the same rows, clipped
+ * to their icons, with tooltips and the count on the bell's corner. Only its
+ * open width is set here.
+ */
+.tui-interface .tui-sidebar.site-shell__sidebar {
+  --tui-sidebar-width: var(--site-side-width);
+}
+
+/* The mark, centred on the column of icons under it */
+.site-shell__top {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--site-tray-row);
+  padding-block-start: var(--site-tray-gutter);
+  padding-inline-start: calc(var(--site-tray-gutter) + (var(--site-tray-row) - var(--site-mark-size)) / 2);
+}
+
+.site-shell__brand-name {
+  max-inline-size: var(--site-label-max);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The search button's key hint, at its row's end */
+.site-nav-shortcut {
+  color: var(--tui-color-fg-muted);
+  font: inherit;
+  font-size: var(--tui-typography-size-xs);
+}
+
+.site-shell__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tui-spacing-lg);
+  min-inline-size: 0;
+  padding: var(--tui-spacing-xl);
+  outline: none;
+}
+
+/* Shown once focused; hidden until then by .tui-visually-hidden--focusable. */
+.site-shell__skip {
+  position: absolute;
+  inset-inline-start: var(--tui-spacing-md);
+  inset-block-start: var(--tui-spacing-md);
+  z-index: var(--tui-layer-top);
+  padding: var(--tui-spacing-xs) var(--tui-spacing-md);
+  border-radius: var(--tui-radius-md);
+  background: var(--tui-color-bg-elevated);
+  color: var(--tui-color-fg);
+  box-shadow: var(--tui-shadow-md);
+}
+
+/* Phone: header, page, bar, in that order down the page and in the markup */
+@media (max-width: 767px) {
+  .site-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+  }
+
+  /* Keyboard focus never lands under the sticky header or bar (WCAG 2.4.11). */
+  :root:has(.site-shell) {
+    /* --site-header-height and --site-bar-height, which the root can't see: keep the three in step */
+    scroll-padding-block: calc(56px + var(--tui-spacing-md)) calc(60px + var(--tui-spacing-md));
+  }
+
+  .site-shell__content {
+    padding: var(--tui-spacing-md);
+  }
+}
+
+.site-shell__header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tui-spacing-sm);
+  min-block-size: var(--site-header-height);
+  padding-inline: var(--tui-spacing-md);
+  border-block-end: var(--tui-border-width) solid var(--tui-color-border);
+  background: var(--tui-color-bg);
+}
+
+.site-shell__header-account {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tui-spacing-xs);
+}
+
+.site-shell__bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  /* Clear of the home indicator on phones that have one */
+  padding-block-end: env(safe-area-inset-bottom);
+  border-block-start: var(--tui-border-width) solid var(--tui-color-border);
+  background: var(--tui-color-bg);
+}
+
+.site-nav-bar {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-nav-bar a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tui-spacing-xxs);
+  min-block-size: var(--site-bar-height);
+  color: var(--tui-color-fg-muted);
+  font-size: var(--tui-typography-size-xs);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* Said twice: by colour and weight, and by the line above it */
+.site-nav-bar a[aria-current='page'] {
+  box-shadow: inset 0 var(--tui-border-width-bold) 0 var(--tui-color-fg);
+  color: var(--tui-color-fg);
+  font-weight: var(--tui-typography-weight-semibold);
+}
+
+.site-nav-bar a:focus-visible {
+  outline: var(--tui-focus-ring-width) solid var(--tui-color-focus-ring);
+  outline-offset: calc(-1 * var(--tui-focus-ring-width));
+}
+
+.site-shell__sidebar[data-collapsed=true] .site-shell__top { padding: 0; }
+.site-shell__links { display: flex; flex-direction: column; gap: var(--tui-spacing-xxs); padding: var(--tui-spacing-md); }
+.site-shell__links a { color: var(--tui-color-fg); }
+.site-shell__links a[aria-current=page] {
+  color: var(--tui-theme-primary-strong);
+  background: color-mix(in srgb, var(--tui-theme-primary-base) 13%, transparent);
+}
+.site-shell__member { margin-top: auto; border-top: 1px solid var(--tui-color-border); width: 100%; padding: var(--tui-spacing-md); }
+.site-shell__account { padding: 4px; min-width: 40px; border-radius: 50%; }
+.site-shell__content > .footer { margin: auto 0 0; padding-inline: 0; max-width: none; }

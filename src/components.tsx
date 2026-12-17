@@ -114,7 +114,7 @@ export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '
 const TMDB = 'tmdb:';
 
 /** Tangible's comboboxes leave filtering to the app. Films on our list come first, then the rest of TMDB. */
-function useFilmOptions(query: string) {
+export function useFilmOptions(query: string) {
   const { data, filmName, addTmdbFilm } = useStore();
   const { films: found, pending, failed } = useTmdbSearch(query);
   const ours = useMemo(() => {
