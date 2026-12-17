@@ -1,6 +1,6 @@
 import { Avatar, Button, Card, Chip, Combobox, DataTable, TextInput, useToast, type DataTableProps } from '@tangible/ui';
 import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { NAME } from './name';
 import { ago, cleanTags, dateTime, sameFilm, useStore } from './store';
 import { posterUrl, useTmdbSearch } from './tmdb';
@@ -137,47 +137,6 @@ export function useFilmOptions(query: string) {
   const choose = async (id: string) => (id.startsWith(TMDB) ? addTmdbFilm(Number(id.slice(TMDB.length))) : id);
   const status = pending ? 'Searching…' : failed ? 'The full film list is not available now' : options.length ? undefined : 'No films found';
   return { options, choose, status };
-}
-
-/** The search bar in the header. It suggests films as you type. Enter shows all the results, discussions too. */
-export function SiteSearch() {
-  const navigate = useNavigate();
-  const [text, setText] = useState('');
-  const [open, setOpen] = useState(false);
-  const q = text.trim();
-  const { options, status } = useFilmOptions(q);
-  const films = q ? options.slice(0, 6) : [];
-  const go = (v: string) => {
-    setOpen(false);
-    if (v === 'all') { navigate(`/search?q=${encodeURIComponent(q)}`); return; }
-    setText('');
-    const [kind, id] = [v.slice(0, v.indexOf(':')), v.slice(v.indexOf(':') + 1)];
-    navigate(kind === 'tmdb' ? `/tmdb/${id}` : `/film/${id}`);
-  };
-  return (
-    <div
-      className="site-search"
-      // In case no option is chosen, Enter still shows all the results.
-      onKeyDownCapture={(e) => {
-        const input = e.target as HTMLInputElement;
-        if (e.key === 'Enter' && q && !input.getAttribute('aria-activedescendant')) { e.preventDefault(); go('all'); }
-      }}
-    >
-      <Combobox
-        aria-label="Search films and discussions" placeholder="Search films and discussions"
-        value="" inputValue={text} openOnFocus={false} open={open && !!q} onOpenChange={setOpen}
-        onInputChange={(v) => { setText(v); setOpen(!!v.trim()); }}
-        onValueChange={(v) => v && go(String(v))}
-      >
-        <Combobox.Content>
-          {/* First, because the first option is chosen when you press Enter. */}
-          <Combobox.Option value="all" textValue={`All results for ${q}`}><span className="search-hint">All results for “{q}”</span></Combobox.Option>
-          {films.map((o) => <Combobox.Option key={o.id} value={o.id.startsWith(TMDB) ? o.id : `film:${o.id}`} textValue={o.label}>{o.label}</Combobox.Option>)}
-          {status && !films.length && <Combobox.Option value="__status" disabled>{status}</Combobox.Option>}
-        </Combobox.Content>
-      </Combobox>
-    </div>
-  );
 }
 
 type PickerAria = { id?: string; 'aria-labelledby'?: string; 'aria-describedby'?: string };

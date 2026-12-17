@@ -56,12 +56,12 @@
 .film-preview > a { font-weight: 700; }
 .film-preview .title-row { font-size: 12px; }
 .film-previews p { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-@media (max-width: 800px) {
+@container page (max-width: 760px) {
   .film-columns { grid-template-columns: minmax(0, 1fr); }
   .film-columns aside { grid-row: 1; }
   .film-summary { gap: var(--tui-spacing-md); }
 }
-@media (max-width: 600px) {
+@container page (max-width: 570px) {
   .film-summary { grid-template-columns: 26% minmax(0, 1fr); grid-template-rows: auto auto auto; }
   .film-summary:not(:has(.poster)) { grid-template-columns: 0 minmax(0, 1fr); }
   .film-board h1 { font-size: var(--tui-typography-size-xl); }

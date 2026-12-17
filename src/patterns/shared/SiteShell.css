@@ -96,6 +96,7 @@
 }
 
 .site-shell__content {
+  container: page / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--tui-spacing-lg);
@@ -103,6 +104,9 @@
   padding: var(--tui-spacing-xl);
   outline: none;
 }
+
+/* Keep long discussion posts readable on wide displays. */
+.site-shell__content > :is(.columns, .film-board, .crumbs) { max-width: 1120px; }
 
 /* Shown once focused; hidden until then by .tui-visually-hidden--focusable. */
 .site-shell__skip {
@@ -131,6 +135,7 @@
   }
 
   .site-shell__content {
+    --page-sticky-top: var(--site-header-height);
     padding: var(--tui-spacing-md);
   }
 }
@@ -203,10 +208,11 @@
 .site-shell__sidebar[data-collapsed=true] .site-shell__top { padding: 0; }
 .site-shell__links { display: flex; flex-direction: column; gap: var(--tui-spacing-xxs); padding: var(--tui-spacing-md); }
 .site-shell__links a { color: var(--tui-color-fg); }
-.site-shell__links a[aria-current=page] {
+.site-shell__links a[aria-current=page],
+.site-shell [data-site-search][aria-current=page] {
   color: var(--tui-theme-primary-strong);
   background: color-mix(in srgb, var(--tui-theme-primary-base) 13%, transparent);
 }
 .site-shell__member { margin-top: auto; border-top: 1px solid var(--tui-color-border); width: 100%; padding: var(--tui-spacing-md); }
 .site-shell__account { padding: 4px; min-width: 40px; border-radius: 50%; }
-.site-shell__content > .footer { margin: auto 0 0; padding-inline: 0; max-width: none; }
+.site-shell__content > .footer { margin-top: auto; }

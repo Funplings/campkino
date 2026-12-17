@@ -1,16 +1,17 @@
 // Adapted from Tangible UI's Side tray, https://design.tangible.one/patterns/films#site-shell
 import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Avatar, Button, CommandPalette, Icon, IconButton, NavMenu, Sidebar } from '@tangible/ui';
+import { matchPath, useLocation } from 'react-router-dom';
 import { useFilmOptions } from '../../components';
 import { NAME } from '../../name';
 import { useStore } from '../../store';
 import './SiteShell.css';
 
 const sections = [
-  { href: '#/', label: 'Discussions', icon: 'system/message' },
-  { href: '#/films', label: 'Films', icon: 'lms/item-type-video' },
-  { href: '#/watched', label: 'Watched', icon: 'system/checklist' },
-  { href: '#/log', label: 'Log a film', icon: 'system/plus' },
+  { href: '#/', routes: ['/', '/discussion/:id', '/new'], label: 'Discussions', icon: 'system/message' },
+  { href: '#/films', routes: ['/films', '/film/:id/*', '/tmdb/:id'], label: 'Films', icon: 'lms/item-type-video' },
+  { href: '#/watched', routes: ['/watched'], label: 'Watched', icon: 'system/checklist' },
+  { href: '#/log', routes: ['/log'], label: 'Log a film', icon: 'system/plus' },
 ] as const;
 
 const phone = window.matchMedia('(max-width: 767px)');
@@ -23,6 +24,9 @@ type Props = { account: (trigger: ReactNode) => ReactNode; children: ReactNode }
 
 export default function SiteShell({ account, children }: Props) {
   const { me } = useStore();
+  const { pathname } = useLocation();
+  const active = sections.find(({ routes }) => routes.some(route => matchPath(route, pathname)))?.href;
+  const searching = !!matchPath('/search', pathname);
   const isPhone = useSyncExternalStore(subscribe, () => phone.matches);
   const [collapsed, setCollapsed] = useState(true);
   const [open, setOpen] = useState(false);
@@ -45,7 +49,7 @@ export default function SiteShell({ account, children }: Props) {
   );
   const search = (
     <IconButton data-site-search icon="system/search" label="Search" aria-haspopup="dialog"
-      aria-keyshortcuts="Meta+K Control+K" size="md" variant="ghost" theme="neutral"
+      aria-current={searching ? 'page' : undefined} aria-keyshortcuts="Meta+K Control+K" size="md" variant="ghost" theme="neutral"
       showTooltip tooltipSide={isPhone ? 'bottom' : 'right'} onClick={() => setOpen(true)} />
   );
 
@@ -68,16 +72,16 @@ export default function SiteShell({ account, children }: Props) {
                 {search}
                 {sections.map(({ href, label, icon }) => (
                   <IconButton key={href} href={href} icon={icon} label={label} size="md" variant="ghost" theme="neutral"
-                    aria-current={href === '#/films' ? 'page' : undefined} showTooltip tooltipSide="right" />
+                    aria-current={href === active ? 'page' : undefined} showTooltip tooltipSide="right" />
                 ))}
               </> : (
                 <NavMenu>
-                  <NavMenu.Item data-site-search icon="system/search" onClick={() => setOpen(true)} aria-haspopup="dialog"
+                  <NavMenu.Item data-site-search icon="system/search" current={searching ? 'page' : undefined} onClick={() => setOpen(true)} aria-haspopup="dialog"
                     suffix={<kbd className="site-nav-shortcut">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd>}>
                     Search
                   </NavMenu.Item>
                   {sections.map(({ href, label, icon }) => (
-                    <NavMenu.Item key={href} href={href} icon={icon} current={href === '#/films' ? 'page' : undefined}>{label}</NavMenu.Item>
+                    <NavMenu.Item key={href} href={href} icon={icon} current={href === active ? 'page' : undefined}>{label}</NavMenu.Item>
                   ))}
                 </NavMenu>
               )}
@@ -105,7 +109,7 @@ export default function SiteShell({ account, children }: Props) {
         <nav className="site-shell__bar" aria-label="Main">
           <ul className="site-nav-bar" role="list">
             {sections.map(({ href, label, icon }) => (
-              <li key={href}><a href={href} aria-current={href === '#/films' ? 'page' : undefined}>
+              <li key={href}><a href={href} aria-current={href === active ? 'page' : undefined}>
                 <Icon name={icon} size="md" />{label}
               </a></li>
             ))}

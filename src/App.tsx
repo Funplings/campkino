@@ -1,13 +1,12 @@
-import { Avatar, Button, Dropdown, useToast } from '@tangible/ui';
+import { Button, Dropdown, useToast } from '@tangible/ui';
 import { useEffect, type ReactNode } from 'react';
-import { NavLink, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { NotFound, SiteSearch } from './components';
-import { NAME } from './name';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { NotFound } from './components';
 import { Invites, Joined, Profile } from './pages/Account';
 import { Colors } from './pages/Colors';
 import { StatsPage } from './pages/Stats';
 import { FilmBoard } from './pages/FilmBoard';
-import SiteShell from './patterns/films/SiteShell';
+import SiteShell from './patterns/shared/SiteShell';
 import { Films } from './pages/Films';
 import { Home } from './pages/Home';
 import { LogFilm } from './pages/LogFilm';
@@ -21,7 +20,7 @@ import { Watched } from './pages/Watched';
 import { useStore } from './store';
 import { supabase } from './supabase';
 
-function AccountMenu({ trigger }: { trigger?: ReactNode }) {
+function AccountMenu({ trigger }: { trigger: ReactNode }) {
   const { data, me, demo } = useStore();
   const { toast, dismiss } = useToast();
   const navigate = useNavigate();
@@ -37,13 +36,7 @@ function AccountMenu({ trigger }: { trigger?: ReactNode }) {
 
   return (
     <Dropdown>
-      <Dropdown.Trigger asChild>
-        {trigger ?? (
-          <Button variant="ghost" theme="secondary" aria-label={`Your account, ${me.name}`} rightIconName="system/chevron-down-small">
-            <Avatar name={me.name} size="sm" decorative />
-          </Button>
-        )}
-      </Dropdown.Trigger>
+      <Dropdown.Trigger asChild>{trigger}</Dropdown.Trigger>
       <Dropdown.Content align="end">
         <Dropdown.Header>{me.name}</Dropdown.Header>
         <Dropdown.Item onSelect={() => navigate(`/member/${me.id}`)}>My page</Dropdown.Item>
@@ -69,34 +62,12 @@ function AccountMenu({ trigger }: { trigger?: ReactNode }) {
   );
 }
 
-function Header() {
-  return (
-    <header className="header">
-      <div className="wrap header__row">
-        <NavLink to="/" className="brand">{NAME}</NavLink>
-        <nav aria-label="Main" className="nav">
-          <NavLink to="/" end>Discussions</NavLink>
-          <NavLink to="/films">Films</NavLink>
-          <NavLink to="/watched">Films watched</NavLink>
-        </nav>
-        <div className="header__search">
-          <SiteSearch />
-        </div>
-        <div className="header__actions">
-          <Button href="#/log" label="Log a film" theme="primary" leftIconName="system/plus" />
-          <AccountMenu />
-        </div>
-      </div>
-    </header>
-  );
-}
-
 // TMDB's terms require its logo and this notice.
 const TMDB_LOGO = 'https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg';
 
 function Footer() {
   return (
-    <footer className="wrap footer meta">
+    <footer className="footer meta">
       <a href="https://www.themoviedb.org"><img src={TMDB_LOGO} alt="TMDB" width={92} height={12} /></a>
       This product uses the TMDB API but is not endorsed or certified by TMDB.
     </footer>
@@ -108,40 +79,29 @@ export function App() {
   const { me } = useStore();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
-  if (useMatch('/films')) {
-    return (
-      <SiteShell key={me.id} account={trigger => <AccountMenu trigger={trigger} />}>
-        <Films />
-        <Footer />
-      </SiteShell>
-    );
-  }
-
+  // Reset drafts and menu state only when switching members.
   return (
-    <>
-      <Header />
-      {/* Keyed by member so that drafts and toggles never carry over when you switch. */}
-      <main className="wrap main" key={me.id}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/log" element={<LogFilm />} />
-          <Route path="/film/:id" element={<FilmBoard />} />
-          <Route path="/film/:id/talk" element={<Talk />} />
-          <Route path="/tmdb/:id" element={<OpenFilm />} />
-          <Route path="/discussion/:id" element={<ThreadPage />} />
-          <Route path="/new" element={<NewThread />} />
-          <Route path="/watched" element={<Watched />} />
-          <Route path="/member/:id" element={<MemberPage />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/invite" element={<Invites />} />
-          <Route path="/join/:code" element={<Joined />} />
-          <Route path="/stats" element={<StatsPage />} />
-          <Route path="/dev/colors" element={<Colors />} />
-          <Route path="/search" element={<Search />} />
-          <Route path="*" element={<NotFound what="This page" />} />
-        </Routes>
-      </main>
+    <SiteShell key={me.id} account={trigger => <AccountMenu trigger={trigger} />}>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/films" element={<Films />} />
+        <Route path="/log" element={<LogFilm />} />
+        <Route path="/film/:id" element={<FilmBoard />} />
+        <Route path="/film/:id/talk" element={<Talk />} />
+        <Route path="/tmdb/:id" element={<OpenFilm />} />
+        <Route path="/discussion/:id" element={<ThreadPage />} />
+        <Route path="/new" element={<NewThread />} />
+        <Route path="/watched" element={<Watched />} />
+        <Route path="/member/:id" element={<MemberPage />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path="/invite" element={<Invites />} />
+        <Route path="/join/:code" element={<Joined />} />
+        <Route path="/stats" element={<StatsPage />} />
+        <Route path="/dev/colors" element={<Colors />} />
+        <Route path="/search" element={<Search />} />
+        <Route path="*" element={<NotFound what="This page" />} />
+      </Routes>
       <Footer />
-    </>
+    </SiteShell>
   );
 }

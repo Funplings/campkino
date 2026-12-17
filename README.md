@@ -70,7 +70,7 @@ Private notes have their own table because other members can see that you saw a 
 
 ```
 src/
-  main.tsx, App.tsx     start-up, header, routes
+  main.tsx, App.tsx     start-up, shared navigation, routes
   Gate.tsx              sign-in and joining
   store.tsx             reads and writes data through Supabase
   Demo.tsx              the same store, kept in the browser (demo mode)
