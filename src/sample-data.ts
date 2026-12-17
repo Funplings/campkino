@@ -107,10 +107,10 @@ export function makeSeed() {
       { id: 'l19', memberId: 'sam', filmId: 'cure', date: day(90), note: '' },
       { id: 'l20', memberId: 'mara', filmId: 'vertigo', date: day(55), note: '' },
     ].map((l) => ({ ...l, tags: tags[l.id] ?? [] })),
-    flags: [
-      { memberId: 'ines', filmId: 'conversation', at: now - 2 * DAY },
-      { memberId: 'theo', filmId: 'blow-out', at: now - 4 * DAY },
-      { memberId: 'wren', filmId: 'cure', at: now - 3 * DAY },
+    ratings: [
+      { memberId: 'ines', filmId: 'conversation', score: 9 },
+      { memberId: 'theo', filmId: 'conversation', score: 8 },
+      { memberId: 'mara', filmId: 'conversation', score: 10 },
     ],
     threads: [
       thread('jeanne', 'I think Jeanne Dielman is a suspense film', ['jeanne-dielman'], [

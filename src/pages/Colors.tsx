@@ -190,7 +190,7 @@ function ColorLab() {
               <ThreadTable threads={data.threads.slice(0, 3)} label="Sample discussions" />
               <div className="row">
                 <Button theme="primary" label="Start a discussion" />
-                <Button variant="outline" label="I want to talk" />
+                <Button variant="outline" label="Rate film" />
                 <Button theme="secondary" label="Second" />
                 <Button variant="ghost" label="Log a film" />
                 <Chip theme="warning">Spoilers</Chip>

@@ -23,7 +23,7 @@ const sql = (text) => execFileSync('docker', ['exec', '-i', 'supabase_db_betterb
 
 const run = randomUUID().slice(0, 8);
 const address = (who) => `${who}-${run}@example.test`;
-const TABLES = ['members', 'films', 'threads', 'thread_films', 'posts', 'viewings', 'private_notes', 'talk_flags', 'invites', 'invite_links'];
+const TABLES = ['members', 'films', 'threads', 'thread_films', 'posts', 'viewings', 'private_notes', 'film_ratings', 'talk_flags', 'invites', 'invite_links'];
 
 /** Signs in the way that a person does: with the one-time token from the email. */
 async function signIn(who) {
@@ -108,6 +108,29 @@ test('Members can read threads, and see who saw a film', async () => {
   assert.equal(ok(await bob.from('posts').select().eq('thread_id', thread)).length, 1);
   assert.equal(ok(await bob.from('viewings').select().eq('id', viewing)).length, 1);
   assert.equal(ok(await bob.from('talk_flags').select().eq('film_id', film)).length, 1);
+});
+
+test('One rating per film and member, editable only by its author', async () => {
+  const rate = (client, rating) => client.rpc('rate_film', { target: film, rating });
+  const scores = async () => ok(await bob.from('film_ratings').select('score').eq('film_id', film)).map(r => r.score);
+  ok(await rate(alice, 1));
+  assert.deepEqual(await scores(), [1]);
+  ok(await rate(alice, 10));
+  for (const invalid of [0, 11]) assert.ok((await rate(alice, invalid)).error);
+  no(await bob.from('film_ratings').update({ score: 3 }).eq('member_id', alice.id).select(), 'change another rating');
+  no(await bob.from('film_ratings').delete().eq('member_id', alice.id).select(), 'delete another rating');
+  assert.ok((await rate(carol, 4)).error);
+  assert.deepEqual(await scores(), [10]);
+  const v = randomUUID();
+  const save = rating => bob.rpc('save_rated_viewing', { viewing_id: v, film_id: film, seen_on: '2026-01-03', note: '', tags: [], rating });
+  assert.ok((await save(11)).error);
+  assert.deepEqual(ok(await bob.from('viewings').select().eq('id', v)), []);
+  ok(await save(7));
+  assert.deepEqual((await scores()).sort((a, b) => a - b), [7, 10]);
+  ok(await rate(bob, null));
+  ok(await rate(alice, null));
+  assert.deepEqual(await scores(), []);
+  ok(await bob.from('viewings').delete().eq('id', v));
 });
 
 test('Private notes: only the author reads them', async () => {

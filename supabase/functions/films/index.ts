@@ -80,6 +80,7 @@ Deno.serve(async (req) => {
     if (!(await isMember(req))) return send(403, { error: 'Only members can use this' });
     if (!token) return send(503, { error: 'TMDB_READ_TOKEN is not set' });
     const ask = await req.json().catch(() => ({}));
+    if (Number.isInteger(ask.overview) && ask.overview > 0 && ask.overview < 2 ** 31) return send(200, await tmdb.overview(ask.overview));
     if (typeof ask.search === 'string') return send(200, await tmdb.search(ask.search));
     if (Number.isInteger(ask.tmdbId) && ask.tmdbId > 0 && ask.tmdbId < 2 ** 31) return send(200, await openTmdb(ask.tmdbId));
     if (typeof ask.filmId === 'string' && /^[\da-f-]{36}$/i.test(ask.filmId)) return send(200, await openFilm(ask.filmId));

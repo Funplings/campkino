@@ -6,7 +6,7 @@ import { sawWhen, useStore, useViewings } from '../store';
 /** Where you land after logging a film: the conversation to join, or the one to start. */
 export function Talk() {
   const { id = '' } = useParams();
-  const { film, me, data, myLog, threadsFor, activeFlags } = useStore();
+  const { film, me, data, myLog, threadsFor } = useStore();
   const f = film(id);
   const viewings = useViewings({ film_id: id });
   useTitle(f ? `Talk about ${f.title}` : 'Not found');
@@ -15,10 +15,9 @@ export function Talk() {
   const mine = myLog(id);
   const lastLog = (memberId: string) => viewings.find((v) => v.memberId === memberId);
   const threads = threadsFor(id);
-  const wants = new Set(activeFlags().filter((x) => x.filmId === id).map((x) => x.memberId));
   const people = data.members
-    .filter((m) => m.id !== me.id && (wants.has(m.id) || lastLog(m.id)))
-    .sort((a, b) => Number(wants.has(b.id)) - Number(wants.has(a.id)) || (lastLog(b.id)?.date ?? '').localeCompare(lastLog(a.id)?.date ?? ''));
+    .filter((m) => m.id !== me.id && lastLog(m.id))
+    .sort((a, b) => (lastLog(b.id)?.date ?? '').localeCompare(lastLog(a.id)?.date ?? ''));
   const start = mine?.note ? `#/new?log=${mine.id}` : `#/new?film=${id}`;
 
   return (
@@ -35,7 +34,7 @@ export function Talk() {
                   <li key={m.id}>
                     <MemberLink id={m.id} avatar />
                     <div className="meta">
-                      {[wants.has(m.id) && 'Wants to talk now', log && `Saw it ${sawWhen(log.date)}`].filter(Boolean).join(' · ')}
+                      {log && `Saw it ${sawWhen(log.date)}`}
                     </div>
                   </li>
                 );

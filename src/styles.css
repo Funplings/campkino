@@ -164,3 +164,50 @@ form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
 .tile__label { font-size: var(--text-small); color: var(--tui-color-fg-secondary); }
 .tile__value { font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .stats-table { --tui-table-font-size: var(--text); font-variant-numeric: tabular-nums; }
+
+/* Tangible's sign-in layout, with the Camp Kino wordmark. */
+.auth-layout {
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  min-height: 100dvh;
+  padding: clamp(32px, 12vh, 120px) 16px 32px;
+  background: var(--tui-color-bg-muted);
+  color: var(--tui-color-fg);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+.auth-column { width: min(100%, 400px); }
+.auth-column .brand { text-align: center; font-size: 28px; }
+.auth-card {
+  overflow-wrap: anywhere;
+  padding: clamp(20px, 6vw, 32px);
+  background: var(--tui-color-bg);
+  border: 1px solid var(--tui-color-border);
+  border-radius: var(--tui-radius-lg);
+  box-shadow: var(--tui-shadow-sm);
+}
+.auth-card h1 { font: 650 24px/1.25 system-ui, sans-serif; letter-spacing: -.025em; }
+.auth-card .or { max-width: none; }
+.auth-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tui-spacing-md); }
+.auth-form > button[type=submit] { width: 100%; }
+.auth-footer { text-align: center; color: var(--tui-color-fg-secondary); }
+.auth-footer button, .auth-forgot {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--tui-theme-primary-strong);
+  cursor: pointer;
+}
+.auth-forgot { justify-self: end; margin-top: -8px; font-size: 13px; }
+.auth-footer button:hover, .auth-forgot:hover { text-decoration: underline; }
+
+.score-picker { width: 100%; max-width: 340px; font-variant-numeric: tabular-nums; }
+.score-picker .tui-rating { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.score-picker .tui-rating__star { width: 100%; min-height: 32px; justify-content: center; }
+.score-picker > :last-child { min-height: 32px; font-size: 12px; }
+.score-bars { margin: 0; padding: 0; color: var(--tui-color-fg-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.score-bars li { display: grid; grid-template-columns: 2ch 1fr 4ch; align-items: center; gap: 8px; text-align: right; min-height: 23px; }
+.score-bars div { height: 8px; border-radius: 4px; background: var(--tui-color-bg-muted); }
+.score-bars div div { background: currentColor; }

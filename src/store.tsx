@@ -2,11 +2,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { must, supabase } from './supabase';
 import { filmService, type TmdbFilm } from './tmdb';
-import type { Film, Flag, Log, Member, Thread } from './types';
+import type { Film, FilmRating, Log, Member, Thread } from './types';
 
 const MIN = 60_000;
 const DAY = 86_400_000;
-export const FLAG_DAYS = 14;
 /** TMDB lets us keep its data for 6 months. We copy it again before that. */
 const TMDB_DAYS = 150;
 
@@ -24,7 +23,8 @@ export const sameFilm = (films: Film[], t: TmdbFilm) =>
 async function rows(table: string, columns: string, where: Record<string, string> = {}): Promise<any[]> {
   const all: any[] = [];
   for (;;) {
-    let query = supabase.from(table).select(columns).order(table === 'talk_flags' ? 'created_at' : 'id').range(all.length, all.length + 999);
+    let query = supabase.from(table).select(columns).range(all.length, all.length + 999);
+    query = table === 'film_ratings' ? query.order('film_id').order('member_id') : query.order('id');
     for (const [column, value] of Object.entries(where)) query = query.eq(column, value);
     const page = await must(query);
     all.push(...page);
@@ -46,14 +46,14 @@ const toLog = (r: any): Log => {
 const loadFilms = async () => (await rows('films', '*')).map(toFilm);
 const loadMine = async (me: string) => (await rows('viewings', '*, private_notes(body, tags)', { member_id: me })).map(toLog);
 async function loadTalk() {
-  const [members, threads, flags] = await Promise.all([
+  const [members, threads, ratings] = await Promise.all([
     rows('members', 'id, name, bio, owner'),
     rows('threads', 'id, title, thread_films(film_id, position), posts(id, author_id, body, reply_to, created_at)'),
-    rows('talk_flags', '*'),
+    rows('film_ratings', '*'),
   ]);
   return {
     members: members as Member[],
-    flags: flags.map((f): Flag => ({ memberId: f.member_id, filmId: f.film_id, at: Date.parse(f.created_at) })),
+    ratings: ratings.map((r): FilmRating => ({ memberId: r.member_id, filmId: r.film_id, score: r.score })),
     threads: threads.filter((t) => t.posts.length).map((t): Thread => ({
       id: t.id, title: t.title,
       filmIds: t.thread_films.sort((a: any, b: any) => a.position - b.position).map((f: any) => f.film_id),
@@ -66,7 +66,7 @@ async function loadTalk() {
 
 export const newest = (a: Log, b: Log) => b.date.localeCompare(a.date);
 
-type Loaded = { films: Film[]; logs: Log[]; members: Member[]; flags: Flag[]; threads: Thread[] };
+type Loaded = { films: Film[]; logs: Log[]; members: Member[]; ratings: FilmRating[]; threads: Thread[] };
 export type Where = { film_id: string } | { member_id: string };
 
 /** Everything that changes data. Each one throws when the server refuses or is not available. See useAct. */
@@ -75,8 +75,8 @@ export type Actions = {
   addTmdbFilm: (tmdbId: number) => Promise<string>;
   /** Adds the director, poster, genres, country, language, runtime and cast. */
   addDetails: (filmId: string) => Promise<unknown>;
-  saveLog: (input: { id?: string; filmId: string; date: string; note: string; tags: string[] }, wantsToTalk: boolean) => Promise<void>;
-  toggleFlag: (filmId: string) => Promise<void>;
+  saveLog: (input: { id?: string; filmId: string; date: string; note: string; tags: string[] }, rating?: number | null) => Promise<void>;
+  rateFilm: (filmId: string, rating: number | null) => Promise<void>;
   /** Each discussion belongs to one film. */
   addThread: (title: string, filmId: string, body: string) => Promise<string>;
   addPost: (threadId: string, body: string, replyTo?: string) => Promise<string>;
@@ -97,7 +97,7 @@ export function views(data: Loaded, me: Member) {
   return {
     data, me, film, member, lastPost,
     thread: (id: string) => data.threads.find((t) => t.id === id),
-    activeFlags: () => data.flags.filter((f) => Date.now() - f.at < FLAG_DAYS * DAY).sort((a, b) => b.at - a.at),
+    myRating: (filmId: string) => data.ratings.find(r => r.memberId === me.id && r.filmId === filmId)?.score,
     nameOf: (id: string) => (id === me.id ? 'You' : member(id)?.name ?? 'Former member'),
     filmName: (id: string) => { const f = film(id); return f ? `${f.title} (${f.year})` : 'Unknown film'; },
     /** My last viewing of this film. */
@@ -134,7 +134,7 @@ export function views(data: Loaded, me: Member) {
   };
 }
 
-function useActions(me: Member, data: Loaded): Actions {
+function useActions(me: Member): Actions {
   const cache = useQueryClient();
   return useMemo(() => {
     const reload = (...keys: string[]) => Promise.all(keys.map((k) => cache.invalidateQueries({ queryKey: [k] })));
@@ -151,17 +151,17 @@ function useActions(me: Member, data: Loaded): Actions {
       },
       addTmdbFilm: (tmdbId) => askFilmService({ tmdbId }),
       addDetails: (filmId) => askFilmService({ filmId }),
-      saveLog: async (input, wantsToTalk) => {
-        await must(supabase.rpc('save_viewing', {
-          viewing_id: input.id ?? crypto.randomUUID(), film_id: input.filmId, seen_on: input.date, note: input.note, talk: wantsToTalk, tags: input.tags,
-        }));
+      saveLog: async (input, rating) => {
+        const args = {
+          viewing_id: input.id ?? crypto.randomUUID(), film_id: input.filmId, seen_on: input.date, note: input.note, tags: input.tags,
+        };
+        await must(rating === undefined
+          ? supabase.rpc('save_viewing', { ...args, talk: false })
+          : supabase.rpc('save_rated_viewing', { ...args, rating }));
         await reload('mine', 'talk', 'viewings');
       },
-      toggleFlag: async (filmId) => {
-        const on = data.flags.some((f) => f.memberId === me.id && f.filmId === filmId && Date.now() - f.at < FLAG_DAYS * DAY);
-        // An expired flag may still be there.
-        await must(supabase.from('talk_flags').delete().eq('member_id', me.id).eq('film_id', filmId));
-        if (!on) await must(supabase.from('talk_flags').insert({ film_id: filmId }));
+      rateFilm: async (filmId, rating) => {
+        await must(supabase.rpc('rate_film', { target: filmId, rating }));
         await reload('talk');
       },
       addThread: async (title, filmId, body) => {
@@ -188,13 +188,13 @@ function useActions(me: Member, data: Loaded): Actions {
       },
       viewings: async (where) => (await rows('viewings', '*', where)).map(toLog),
     };
-  }, [cache, me.id, data.flags]);
+  }, [cache, me.id]);
 }
 
 export const StoreContext = createContext<(ReturnType<typeof views> & Actions) | null>(null);
 
 function Ready({ data, me, children }: { data: Loaded; me: Member; children: ReactNode }) {
-  const actions = useActions(me, data);
+  const actions = useActions(me);
   const value = useMemo(() => ({ ...views(data, me), ...actions }), [data, me, actions]);
   const { addDetails } = actions;
   useEffect(() => {
@@ -224,7 +224,7 @@ export function StoreProvider({ userId, newcomer, failed, children }: {
   const missing = useMemo(() => {
     const known = new Set(films.data?.map((f) => f.id));
     return talk.data && films.data
-      ? [...talk.data.threads.flatMap((t) => t.filmIds), ...talk.data.flags.map((f) => f.filmId)].filter((id) => !known.has(id)).join()
+      ? talk.data.threads.flatMap((t) => t.filmIds).filter((id) => !known.has(id)).join()
       : '';
   }, [films.data, talk.data]);
   useEffect(() => { if (missing) void cache.invalidateQueries({ queryKey: ['films'] }); }, [missing, cache]);

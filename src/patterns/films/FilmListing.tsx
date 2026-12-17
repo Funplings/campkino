@@ -3,7 +3,7 @@ import { Button, Card, Chip, SearchInput, Select, Sidebar, Skeleton } from '@tan
 import { EmptyState } from '../shared/EmptyState';
 import FilmCard from './FilmCard';
 import FilmFilters from './FilmFilters';
-import type { FilmMark, ListedFilm } from './film';
+import type { ListedFilm } from './film';
 import {
   NO_FILTERS,
   SORTS,
@@ -22,11 +22,8 @@ export type { ListedFilm };
 export interface FilmListingProps {
   /** In the order "Most popular" shows them */
   films: ListedFilm[];
-  /**
-   * The signed-in member's mark on a film. Leave it out for a visitor: the
-   * cards carry no marks and "Not seen by me" isn't offered.
-   */
-  markOf?: (film: ListedFilm) => FilmMark | undefined;
+  /** Enables the “Not seen by me” filter for members. */
+  hasSeen?: (film: ListedFilm) => boolean;
   /** The films are on their way: placeholders stand in for the grid */
   loading?: boolean;
   /**
@@ -35,6 +32,7 @@ export interface FilmListingProps {
    * site's own search.
    */
   defaultQuery?: string;
+  defaultPerson?: string;
 }
 
 /** How many cards a page of the grid adds */
@@ -65,9 +63,9 @@ const PAGE = 24;
  *
  * Client-side: it filters and sorts the films it's given.
  */
-export default function FilmListing({ films, markOf, loading = false, defaultQuery = '' }: FilmListingProps) {
+export default function FilmListing({ films, hasSeen, loading = false, defaultQuery = '', defaultPerson }: FilmListingProps) {
   const [query, setQuery] = useState(defaultQuery);
-  const [values, setValues] = useState<FilmFilterValues>(NO_FILTERS);
+  const [values, setValues] = useState<FilmFilterValues>({ ...NO_FILTERS, person: defaultPerson });
   const [sort, setSort] = useState<FilmSort>('popular');
   const [pages, setPages] = useState(1);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -84,15 +82,15 @@ export default function FilmListing({ films, markOf, loading = false, defaultQue
   // Camp Kino change: no "Highest rated" sort when nothing has a score
   const sorts = options.scored ? SORTS : SORTS.filter((item) => item.value !== 'score');
   const found = useMemo(
-    () => sortFilms(filterFilms(films, query, values, markOf), sort),
-    [films, query, values, markOf, sort],
+    () => sortFilms(filterFilms(films, query, values, hasSeen), sort),
+    [films, query, values, hasSeen, sort],
   );
   const active = activeFilters(values);
   const narrowed = active.length > 0 || query.trim() !== '';
   const shown = found.slice(0, pages * PAGE);
   const count = `${found.length} ${found.length === 1 ? 'film' : 'films'}`;
   // Only worked out when there's nothing to show
-  const hint = found.length === 0 && narrowed ? loosen(films, query, values, markOf) : undefined;
+  const hint = found.length === 0 && narrowed ? loosen(films, query, values, hasSeen) : undefined;
 
   // A new search starts from the top of its results
   const change = (next: FilmFilterValues) => {
@@ -124,7 +122,7 @@ export default function FilmListing({ films, markOf, loading = false, defaultQue
     if (wide) setDrawerOpen(false);
   }, [wide]);
 
-  const filters = <FilmFilters values={values} onChange={change} options={options} member={!!markOf} />;
+  const filters = <FilmFilters values={values} onChange={change} options={options} member={!!hasSeen} />;
 
   return (
     <div className="film-listing" ref={root}>
@@ -277,7 +275,7 @@ export default function FilmListing({ films, markOf, loading = false, defaultQue
               <ul className="film-listing__grid" role="list" aria-labelledby={titleId}>
                 {shown.map((film) => (
                   <li key={film.id}>
-                    <FilmCard film={film} mark={markOf?.(film)} scored={options.scored} />
+                    <FilmCard film={film} />
                   </li>
                 ))}
               </ul>

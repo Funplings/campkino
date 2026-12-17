@@ -1,0 +1,73 @@
+.film-board {
+  font: 14px/1.42 system-ui, sans-serif;
+  color: var(--tui-color-fg);
+  overflow-wrap: anywhere;
+}
+.film-board :is(h1, h2, strong) { margin: 0; font: bold 16px/1.35 system-ui, sans-serif; }
+.film-board :is(h1, strong) { font-size: 32px; letter-spacing: -.025em; }
+.film-board a:not([class*="tui-"]) { color: inherit; }
+.film-summary {
+  display: grid;
+  grid-template-columns: clamp(120px, 17%, 176px) minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  gap: var(--tui-spacing-md) var(--tui-spacing-lg);
+  align-items: start;
+}
+.film-summary .poster {
+  grid-row: 1 / 3;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2/3;
+  border-radius: var(--tui-radius-md);
+  border: 1px solid var(--tui-color-border);
+}
+.film-summary:not(:has(.poster)) { grid-template-columns: 0 minmax(0, 1fr) auto; column-gap: 0; }
+.film-info { grid-column: 2; display: grid; gap: var(--tui-spacing-xs); }
+.film-actions { display: flex; gap: var(--tui-spacing-xs); }
+.film-synopsis { grid-column: 2 / -1; max-width: 66ch; }
+.film-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tui-spacing-xxs);
+  padding-bottom: var(--tui-spacing-xs);
+  border-bottom: 1px solid var(--tui-color-border);
+}
+.film-tabs a { font-size: 16px; padding: 9px 12px; border-radius: var(--tui-radius-sm); text-decoration: none; }
+.film-tabs a:hover { background: var(--tui-color-bg-muted); }
+.film-board .film-tabs a[aria-current] {
+  background: color-mix(in srgb, var(--tui-theme-primary-base) 13%, transparent);
+  color: var(--tui-theme-primary-strong);
+  font-weight: 700;
+}
+.film-columns { display: grid; grid-template-columns: minmax(0, 1fr) max(270px, 30.5%); gap: var(--tui-spacing-xl); }
+.film-columns aside section + section { padding-top: var(--tui-spacing-md); border-top: 1px solid var(--tui-color-border); }
+.film-previews, .film-credits { display: grid; gap: var(--tui-spacing-md); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.film-previews:empty { display: none; }
+.film-previews:has(> :only-child) { grid-template-columns: 1fr; }
+.film-credits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.film-preview {
+  display: grid;
+  align-content: start;
+  gap: var(--tui-spacing-xs);
+  padding: var(--tui-spacing-md);
+  border: 1px solid var(--tui-color-border);
+  border-radius: var(--tui-radius-md);
+}
+.film-preview > a { font-weight: 700; }
+.film-preview .title-row { font-size: 12px; }
+.film-previews p { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 800px) {
+  .film-columns { grid-template-columns: minmax(0, 1fr); }
+  .film-columns aside { grid-row: 1; }
+  .film-summary { gap: var(--tui-spacing-md); }
+}
+@media (max-width: 600px) {
+  .film-summary { grid-template-columns: 26% minmax(0, 1fr); grid-template-rows: auto auto auto; }
+  .film-summary:not(:has(.poster)) { grid-template-columns: 0 minmax(0, 1fr); }
+  .film-board h1 { font-size: 24px; }
+  .film-actions { grid-column: 2; }
+  .film-synopsis { grid-column: 1 / -1; }
+  .film-tabs a { padding: 10px 6px; font-size: 14px; }
+  .film-previews { grid-template-columns: minmax(0, 1fr); }
+  .film-credits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

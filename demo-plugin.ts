@@ -2,7 +2,7 @@ import type { Plugin } from 'vite';
 import { tmdbWith } from './supabase/functions/films/tmdb.ts';
 
 /** Film search and posters for the demo. The demo works without them too. */
-export function demoPlugin(token: string): Plugin {
+export function demoPlugin(token: string, overviewOnly = false): Plugin {
   const tmdb = tmdbWith(token);
   return {
     name: 'demo-films',
@@ -19,6 +19,8 @@ export function demoPlugin(token: string): Plugin {
           let text = '';
           for await (const part of req) text += part;
           const ask = JSON.parse(text);
+          if (Number.isInteger(ask.overview) && ask.overview > 0) return send(200, await tmdb.overview(ask.overview));
+          if (overviewOnly) return send(400, {});
           if (typeof ask.search === 'string') return send(200, await tmdb.search(ask.search));
           const id = ask.tmdbId ?? (await tmdb.match(String(ask.title), Number(ask.year)));
           const film = Number.isInteger(id) ? await tmdb.details(id) : null;

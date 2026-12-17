@@ -15,12 +15,6 @@ export interface Film {
 }
 
 /**
- * Where the film stands with the signed-in member. One or neither, never
- * both: marking a film seen takes it off the watchlist.
- */
-export type FilmMark = 'seen' | 'watchlist';
-
-/**
  * A film as the listing needs it: its card, and what the filters ask about.
  *
  * Camp Kino change: genres, country, language and runtime are optional,

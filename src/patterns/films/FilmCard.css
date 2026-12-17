@@ -88,20 +88,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/*
- * Over the poster's corner in a grid: the icon alone, opening into its word
- * when the card is hovered or focused. It sits above the stretched link, so
- * clicks pass through it. The chip's own gap goes; the word brings its space
- * with it, so the closed mark is centred on its icon.
- */
-.film-card__mark {
-  position: absolute;
-  gap: 0;
-  pointer-events: none;
-  inset-block-start: var(--tui-spacing-xs);
-  inset-inline-start: var(--tui-spacing-xs);
-}
-
 .film-card[data-layout='row'] {
   flex-direction: row;
   align-items: center;
@@ -116,57 +102,4 @@
 
 .film-card[data-layout='row'] .film-card__body {
   flex: 1;
-}
-
-/* At the row's end, in the flow */
-.film-card[data-layout='row'] .film-card__mark {
-  position: static;
-  flex: none;
-  pointer-events: auto;
-}
-
-/* 0fr to 1fr: the word's own width, animated, without measuring it */
-.film-card__mark-label {
-  display: grid;
-  grid-template-columns: 0fr;
-  transition: grid-template-columns var(--tui-motion-duration) var(--tui-motion-timing);
-}
-
-/* Still in the page for screen readers when closed: only clipped */
-.film-card__mark-label > span {
-  min-inline-size: 0;
-  overflow: hidden;
-  padding-inline-start: 0;
-  white-space: nowrap;
-  transition: padding var(--tui-motion-duration) var(--tui-motion-timing);
-}
-
-.film-card:hover .film-card__mark-label,
-.film-card:focus-within .film-card__mark-label,
-.film-card[data-layout='row'] .film-card__mark-label {
-  grid-template-columns: 1fr;
-}
-
-.film-card:hover .film-card__mark-label > span,
-.film-card:focus-within .film-card__mark-label > span,
-.film-card[data-layout='row'] .film-card__mark-label > span {
-  padding-inline-start: var(--tui-spacing-xxs);
-}
-
-/* No hover to open it with: the word stays */
-@media (hover: none) {
-  .film-card__mark-label {
-    grid-template-columns: 1fr;
-  }
-
-  .film-card__mark-label > span {
-    padding-inline-start: var(--tui-spacing-xxs);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .film-card__mark-label,
-  .film-card__mark-label > span {
-    transition: none;
-  }
 }

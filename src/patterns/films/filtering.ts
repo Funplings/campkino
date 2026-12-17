@@ -1,4 +1,4 @@
-import type { FilmMark, ListedFilm } from './film';
+import type { ListedFilm } from './film';
 
 /** One field per question. Left out means "any". */
 export interface FilmFilterValues {
@@ -66,7 +66,7 @@ export function filterFilms(
   films: ListedFilm[],
   query: string,
   values: FilmFilterValues,
-  markOf?: (film: ListedFilm) => FilmMark | undefined,
+  hasSeen?: (film: ListedFilm) => boolean,
 ) {
   const q = query.trim().toLowerCase();
   const length = LENGTHS.find((item) => item.value === values.length);
@@ -80,7 +80,7 @@ export function filterFilms(
       (!values.language || film.language === values.language) &&
       (!length || (film.runtime !== undefined && length.test(film.runtime))) &&
       (!values.person || film.people.includes(values.person)) &&
-      (!values.unseen || markOf?.(film) !== 'seen'),
+      (!values.unseen || !hasSeen?.(film)),
   );
 }
 
@@ -130,7 +130,7 @@ export function loosen(
   films: ListedFilm[],
   query: string,
   values: FilmFilterValues,
-  markOf?: (film: ListedFilm) => FilmMark | undefined,
+  hasSeen?: (film: ListedFilm) => boolean,
 ): { label: string; action: string; count: number; query: string; values: FilmFilterValues } | undefined {
   const candidates = [
     ...activeFilters(values).map((item) => ({
@@ -140,7 +140,7 @@ export function loosen(
       values: item.without,
     })),
     ...(query.trim() ? [{ label: `the search “${query.trim()}”`, action: 'Clear the search', query: '', values }] : []),
-  ].map((item) => ({ ...item, count: filterFilms(films, item.query, item.values, markOf).length }));
+  ].map((item) => ({ ...item, count: filterFilms(films, item.query, item.values, hasSeen).length }));
   const best = candidates.sort((a, b) => b.count - a.count)[0];
   return best && best.count > 0 ? best : undefined;
 }

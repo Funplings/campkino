@@ -51,6 +51,18 @@ export function tmdbWith(token: string) {
     return (await find(title, String(year))).find((r) => fold(r.title) === fold(title) && yearOf(r) === year)?.id;
   }
 
+  // Page-only details. Keep these out of the database and catalogue payload.
+  async function overview(id: number) {
+    const d = await ask(`/movie/${id}?append_to_response=credits`);
+    if (!d || d.adult || d.softcore) return null;
+    return {
+      synopsis: d.overview ?? '',
+      cast: (d.credits?.cast ?? []).slice(0, 6).map((c: any) => ({ name: c.name, role: c.character })),
+      crew: (d.credits?.crew ?? []).filter((c: any) => ['Director', 'Writer', 'Screenplay'].includes(c.job))
+        .map((c: any) => ({ name: c.name, role: c.job })),
+    };
+  }
+
   async function details(id: number) {
     const d = await ask(`/movie/${id}?append_to_response=credits`);
     if (!d || d.adult || d.softcore || !yearOf(d)) return null;
@@ -68,5 +80,5 @@ export function tmdbWith(token: string) {
     };
   }
 
-  return { search, match, details };
+  return { search, match, details, overview };
 }

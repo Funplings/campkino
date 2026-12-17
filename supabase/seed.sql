@@ -154,7 +154,7 @@ insert into public.private_notes (viewing_id, member_id, body, tags) values
   ('65467a31-95e3-5169-a2f7-2ee207b64705', '247ac265-e840-7d84-989a-4b5f94d7a8e1', '', array['70s']::text[]),
   ('9126d97a-b038-71f1-68a8-fe9231344ad8', '247ac265-e840-7d84-989a-4b5f94d7a8e1', '', array['paranoia']::text[]);
 
-insert into public.talk_flags (member_id, film_id, created_at) values
-  ('7980de98-3adc-bd02-6081-d96ae75a4ec6', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', now() - interval '172800 seconds'),
-  ('ea4702fb-cfba-7585-4619-7d5fad3be200', '61890221-b4f0-cbfd-cb05-9e1622a3d50b', now() - interval '345600 seconds'),
-  ('be49c3b3-cac1-67f1-eb04-b79ce7a8cc44', '11fa3492-bfcf-8ba7-d4ef-ffa42e83a591', now() - interval '259200 seconds');
+insert into public.film_ratings (member_id, film_id, score) values
+  ('7980de98-3adc-bd02-6081-d96ae75a4ec6', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', 9),
+  ('ea4702fb-cfba-7585-4619-7d5fad3be200', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', 8),
+  ('55054762-7c89-ca4a-5162-4283cfd9d62e', 'e9bafad3-b12a-8de0-52a6-37e66a055d3f', 10);

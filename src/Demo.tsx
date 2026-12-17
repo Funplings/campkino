@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { makeSeed } from './sample-data';
-import { FLAG_DAYS, newest, StoreContext, views, type Actions } from './store';
+import { newest, StoreContext, views, type Actions } from './store';
 import { filmService } from './tmdb';
-import type { Film, Flag, Log, Member, Thread } from './types';
+import type { Film, FilmRating, Log, Member, Thread } from './types';
 
 /** The whole site with sample data, in this browser only. No sign-in and no server. */
-type Data = { films: Film[]; members: Omit<Member, 'owner'>[]; logs: Log[]; flags: Flag[]; threads: Thread[]; meId: string };
+type Data = { films: Film[]; members: Omit<Member, 'owner'>[]; logs: Log[]; ratings: FilmRating[]; threads: Thread[]; meId: string };
 
 const KEY = 'film-forum-v1';
 const OWNER = 'you';
@@ -21,6 +21,7 @@ function load(): Data {
       const sample = new Map(makeSeed().logs.map((l) => [l.id, l.tags]));
       return {
         ...data,
+        ratings: data.ratings ?? [],
         logs: data.logs.map((l) => ({ ...l, tags: l.tags ?? sample.get(l.id) ?? [] })),
         // Saved when a discussion could have more than one film. Now each one belongs to its first film.
         threads: data.threads.map((t) => ({ ...t, filmIds: t.filmIds.slice(0, 1) })),
@@ -56,7 +57,11 @@ export function Demo({ children }: { children: ReactNode }) {
     const members = data.members.map((m): Member => ({ ...m, owner: m.id === OWNER }));
     const me = members.find((m) => m.id === data.meId) ?? members[0];
     const logs = data.logs.filter((l) => l.memberId === me.id).sort(newest);
-    const mine = (f: Flag, filmId: string) => f.memberId === me.id && f.filmId === filmId;
+    function rated(d: Data, filmId: string, score?: number | null) {
+      if (score === undefined) return d.ratings;
+      const others = d.ratings.filter(r => r.memberId !== me.id || r.filmId !== filmId);
+      return score === null ? others : [...others, { memberId: me.id, filmId, score }];
+    }
 
     const actions: Actions = {
       addFilm: async (title, year) => {
@@ -77,20 +82,15 @@ export function Demo({ children }: { children: ReactNode }) {
         const t = await filmService<any>(f.tmdbId ? { tmdbId: f.tmdbId } : { title: f.title, year: f.year });
         setData((d) => ({ ...d, films: d.films.map((x) => (x.id === filmId ? { ...x, tmdbId: t.tmdb_id, director: x.director ?? t.director ?? undefined, poster: t.poster ?? undefined, tmdbAt: Date.now(), ...facts(t) } : x)) }));
       },
-      saveLog: async (input, wantsToTalk) => setData((d) => {
+      saveLog: async (input, rating) => setData((d) => {
         const log: Log = { id: input.id ?? uid(), memberId: me.id, filmId: input.filmId, date: input.date, note: input.note.trim(), tags: input.tags };
-        const flags = d.flags.filter((f) => !mine(f, input.filmId));
         return {
           ...d,
           logs: [...d.logs.filter((l) => l.id !== log.id), log],
-          flags: wantsToTalk ? [...flags, { memberId: me.id, filmId: input.filmId, at: Date.now() }] : flags,
+          ratings: rated(d, input.filmId, rating),
         };
       }),
-      toggleFlag: async (filmId) => setData((d) => {
-        const on = d.flags.some((f) => mine(f, filmId) && Date.now() - f.at < FLAG_DAYS * 86_400_000);
-        const rest = d.flags.filter((f) => !mine(f, filmId));
-        return { ...d, flags: on ? rest : [...rest, { memberId: me.id, filmId, at: Date.now() }] };
-      }),
+      rateFilm: async (filmId, rating) => setData(d => ({ ...d, ratings: rated(d, filmId, rating) })),
       addThread: async (title, filmId, body) => {
         const id = uid();
         setData((d) => ({ ...d, threads: [...d.threads, { id, title: title.trim(), filmIds: [filmId], posts: [{ id: uid(), authorId: me.id, at: Date.now(), body: body.trim() }] }] }));

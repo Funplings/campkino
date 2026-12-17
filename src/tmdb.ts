@@ -5,11 +5,11 @@ import type { Film } from './types';
 
 export type TmdbFilm = Pick<Film, 'title' | 'year'> & { tmdbId: number };
 
-type Ask = { search: string } | { tmdbId: number } | { filmId: string } | { title: string; year: number };
+type Ask = { overview: number } | { search: string } | { tmdbId: number } | { filmId: string } | { title: string; year: number };
 
 /** The film service: supabase/functions/films. In the demo: demo-plugin.ts. */
 export async function filmService<T>(body: Ask, signal?: AbortSignal): Promise<NonNullable<T>> {
-  if (!DEMO) return must(supabase.functions.invoke<T>('films', { body, signal }));
+  if (!DEMO && !(import.meta.env.MODE === 'development' && 'overview' in body)) return must(supabase.functions.invoke<T>('films', { body, signal }));
   const res = await fetch('/api/films', { method: 'POST', body: JSON.stringify(body), signal });
   if (!res.ok) throw new Error(`The film service answered ${res.status}`);
   return res.json();
