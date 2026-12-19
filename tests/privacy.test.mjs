@@ -337,6 +337,18 @@ test('Only owners see the site numbers', async () => {
   assert.ok((await anon.rpc('site_stats', {})).error, 'a stranger sees the numbers');
 });
 
+test('Thread titles default to unmarked and preserve the author’s spoiler choice', async () => {
+  const read = async id => ok(await alice.from('threads').select('title_spoiler').eq('id', id).single()).title_spoiler;
+  assert.equal(await read(thread), false);
+  for (const flag of [true, false]) {
+    const id = randomUUID();
+    ok(await bob.rpc('start_thread', {
+      thread_id: id, title: 'Does it end well?', film_ids: [film], body: 'Yes.', title_spoiler: flag,
+    }));
+    assert.equal(await read(id), flag);
+  }
+});
+
 test('A reply answers a post in the same thread', async () => {
   const other = randomUUID();
   ok(await bob.rpc('start_thread', { thread_id: other, title: 'Does it end well?', film_ids: [film], body: 'Yes.' }));

@@ -30,7 +30,7 @@ function load(): Data {
         ...data,
         logs: data.logs.map((l) => ({ ...l, tags: l.tags ?? sample.get(l.id) ?? [] })),
         // Saved when a discussion could have more than one film. Now each one belongs to its first film.
-        threads: data.threads.map((t) => ({ ...t, filmIds: t.filmIds.slice(0, 1) })),
+        threads: data.threads.map((t) => ({ ...t, titleSpoiler: t.titleSpoiler ?? false, filmIds: t.filmIds.slice(0, 1) })),
       };
     }
   } catch { /* unreadable storage: start from the sample data */ }
@@ -103,9 +103,9 @@ export function Demo({ children }: { children: ReactNode }) {
           legacyRatings: d.legacyRatings?.filter(r => !log.score || r.memberId !== me.id || r.filmId !== log.filmId),
         };
       }),
-      addThread: async (title, filmId, body) => {
+      addThread: async (title, filmId, body, titleSpoiler) => {
         const id = uid();
-        setData((d) => ({ ...d, threads: [...d.threads, { id, title: title.trim(), filmIds: [filmId], posts: [{ id: uid(), authorId: me.id, at: Date.now(), body: body.trim() }] }] }));
+        setData((d) => ({ ...d, threads: [...d.threads, { id, title: title.trim(), titleSpoiler, filmIds: [filmId], posts: [{ id: uid(), authorId: me.id, at: Date.now(), body: body.trim() }] }] }));
         return id;
       },
       addPost: async (threadId, body, replyTo) => {

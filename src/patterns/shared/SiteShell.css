@@ -54,7 +54,7 @@
 .site-shell__mark {
   display: grid;
   place-items: center;
-  font: bold 14px 'Source Serif 4 Variable', serif;
+  font: bold 14px var(--font-heading);
   color: var(--tui-color-bg);
   flex: none;
   inline-size: var(--site-mark-size);
@@ -106,7 +106,16 @@
 }
 
 /* Keep long discussion posts readable on wide displays. */
-.site-shell__content > :is(.columns, .film-board, .crumbs) { max-width: 1120px; }
+.site-shell__content > :is(.columns, .film-board) { max-width: 1120px; }
+
+@media (min-width: 768px) {
+  .site-shell__content > .columns:has(.browse-title) { max-width: none; }
+  .site-shell__content .browse-title {
+    align-self: flex-start;
+    font-weight: var(--tui-typography-weight-semibold);
+    line-height: 1.5;
+  }
+}
 
 /* Shown once focused; hidden until then by .tui-visually-hidden--focusable. */
 .site-shell__skip {
@@ -212,7 +221,7 @@
   .site-shell__header, .site-shell__bar { z-index: 3; }
   .site-shell__brand { font-size: 17px; }
   .site-shell__bar { padding-inline: 4px; }
-  .site-nav-bar a { font: 500 12px/1.25 system-ui, sans-serif; gap: 5px; }
+  .site-nav-bar a { font: 500 12px/1.25 var(--font-body); gap: 5px; }
   .site-nav-bar a[aria-current='page'] {
     color: var(--tui-theme-primary-strong);
     box-shadow: none;

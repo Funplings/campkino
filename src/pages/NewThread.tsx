@@ -1,36 +1,41 @@
-import { Button, Field, Textarea, TextInput } from '@tangible/ui';
+import { Button, Checkbox, Field, Textarea, TextInput } from '@tangible/ui';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Columns, FilmCombobox, Panel, useAct, useTitle } from '../components';
+import { Columns, NotFound, Panel, Poster, useAct, useDetails, useTitle } from '../components';
+import { FilmStep, FilmStepHeader } from './FilmStep';
+import type { Film } from '../types';
 import { useStore } from '../store';
 
 export function NewThread() {
   const [params] = useSearchParams();
-  return <NewThreadForm key={params.toString()} logId={params.get('log')} filmId={params.get('film')} />;
+  const { data, film } = useStore();
+  const logId = params.get('log');
+  const log = data.logs.find(l => l.id === logId);
+  const id = log?.filmId ?? params.get('film');
+  const selected = id ? film(id) : undefined;
+  useTitle('Start a discussion');
+  if (logId && !log) return <NotFound what="This log" />;
+  if (!selected) return <FilmStep title="Start a discussion" />;
+  return <NewThreadForm key={params.toString()} film={selected} note={log?.note} />;
 }
 
-function NewThreadForm({ logId, filmId }: { logId: string | null; filmId: string | null }) {
-  const { data, addThread, threadsFor } = useStore();
+function NewThreadForm({ film, note }: { film: Film; note?: string }) {
+  const { addThread, threadsFor } = useStore();
   const navigate = useNavigate();
   const { busy, act } = useAct();
-  const log = data.logs.find((l) => l.id === logId);
-  const startFilm = log?.filmId ?? filmId;
-
+  useDetails([film.id]);
   const [title, setTitle] = useState('');
-  // Each discussion belongs to one film.
-  const [film, setFilm] = useState(startFilm && data.films.some((f) => f.id === startFilm) ? startFilm : undefined);
-  const [body, setBody] = useState(log?.note ?? '');
+  const [titleSpoiler, setTitleSpoiler] = useState(false);
+  const [body, setBody] = useState(note ?? '');
   const [tried, setTried] = useState(false);
-  useTitle('Start a discussion');
-
-  const existing = film ? threadsFor(film) : [];
-  const missing = { title: tried && !title.trim(), film: tried && !film, body: tried && !body.trim() };
+  const existing = threadsFor(film.id);
+  const missing = { title: tried && !title.trim(), body: tried && !body.trim() };
 
   const post = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (!title.trim() || !film || !body.trim()) return;
-    void act(async () => navigate(`/discussion/${await addThread(title, film, body)}`));
+    if (busy || !title.trim() || !body.trim()) return;
+    void act(async () => navigate(`/discussion/${await addThread(title, film.id, body, titleSpoiler)}`));
   };
 
   return (
@@ -42,24 +47,26 @@ function NewThreadForm({ logId, filmId }: { logId: string | null; filmId: string
       )}
     >
       <form className="stack" onSubmit={post} noValidate>
-        <h1 className="h1">Start a discussion</h1>
-        <Field error={missing.title}>
-          <Field.Label>Title</Field.Label>
-          <Field.Control><TextInput value={title} onChange={(e) => setTitle(e.target.value)} /></Field.Control>
-          <Field.HelperText>No spoilers in the title</Field.HelperText>
-          {missing.title && <Field.Error>Enter a title.</Field.Error>}
-        </Field>
-        <Field error={missing.film}>
-          <Field.Label>Film</Field.Label>
-          <Field.Control>
-            <FilmCombobox value={film} onChange={setFilm} />
-          </Field.Control>
-          {missing.film && <Field.Error>Choose a film.</Field.Error>}
-        </Field>
+        <FilmStepHeader title="Start a discussion" busy={busy} />
+        <div className="film-head">
+          <Poster film={film} />
+          <div className="stack-xs">
+            <h2 className="log-title">{film.title} <span className="light">{film.year}</span></h2>
+            {film.director && <p className="light">Directed by {film.director}</p>}
+          </div>
+        </div>
+        <div className="stack-sm">
+          <Field error={missing.title}>
+            <Field.Label>Title</Field.Label>
+            <Field.Control><TextInput value={title} onChange={(e) => setTitle(e.target.value)} /></Field.Control>
+            {missing.title && <Field.Error>Enter a title.</Field.Error>}
+          </Field>
+          <Checkbox label="Title contains spoilers" checked={titleSpoiler} onCheckedChange={setTitleSpoiler} disabled={busy} />
+        </div>
         <Field error={missing.body}>
           <Field.Label>Body</Field.Label>
           <Field.Control><Textarea rows={8} value={body} onChange={(e) => setBody(e.target.value)} /></Field.Control>
-          {log?.note && <Field.HelperText>Copied from your private notes</Field.HelperText>}
+          {note && <Field.HelperText>Copied from your private notes</Field.HelperText>}
           {missing.body && <Field.Error>Write something in the body.</Field.Error>}
         </Field>
         <div><Button type="submit" theme="primary" label="Post discussion" loading={busy} /></div>

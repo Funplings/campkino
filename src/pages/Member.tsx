@@ -12,6 +12,7 @@ export function MemberPage() {
   if (!m) return <NotFound what="This member" />;
 
   const self = m.id === me.id;
+  const startedLabel = self ? 'My discussions' : 'Discussions started';
   const started = data.threads.filter((t) => t.posts[0].authorId === id).sort((a, b) => lastPost(b) - lastPost(a));
   const joined = popular(data.threads.filter((t) => t.posts[0].authorId !== id && t.posts.some((p) => p.authorId === id)));
   const bothPosted = data.threads.filter((t) => [id, me.id].every((x) => t.posts.some((p) => p.authorId === x)));
@@ -38,7 +39,10 @@ export function MemberPage() {
           </>
         }
       >
-        <section className="stack-sm"><h2 className="h2">Discussions started</h2><ThreadTable threads={started} label="Discussions started" /></section>
+        <section className="stack-sm">
+          <h2 className="h2">{startedLabel}</h2>
+          <ThreadTable key={id} threads={started} label={startedLabel} paginate />
+        </section>
         {joined.length > 0 && <section className="stack-sm"><h2 className="h2">Discussions joined</h2><ThreadTable threads={joined} label="Discussions joined" /></section>}
       </Columns>
     </>

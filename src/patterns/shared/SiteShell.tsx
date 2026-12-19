@@ -23,7 +23,6 @@ export default function SiteShell({ account, children }: Props) {
   const active = sections.find(({ routes }) => routes.some(route => matchPath(route, pathname)))?.href;
   const searching = !!matchPath('/search', pathname);
   const isPhone = usePhone();
-  const [collapsed, setCollapsed] = useState(true);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const q = query.trim();
@@ -38,7 +37,7 @@ export default function SiteShell({ account, children }: Props) {
   const brand = (
     <a className="site-shell__brand" href="#/" aria-label={NAME}>
       <span className="site-shell__mark" aria-hidden="true">CK</span>
-      {(isPhone || !collapsed) && <span className="site-shell__brand-name">{NAME}</span>}
+      {isPhone && <span className="site-shell__brand-name">{NAME}</span>}
     </a>
   );
   const search = (
@@ -57,9 +56,8 @@ export default function SiteShell({ account, children }: Props) {
         </header>
       ) : (
         <div className="site-shell__side">
-          <Sidebar collapsible collapsed={collapsed} onCollapsedChange={setCollapsed} aria-label={NAME} className="site-shell__sidebar">
+          <Sidebar collapsible collapsed aria-label={NAME} className="site-shell__sidebar">
             <div className="site-shell__top">{brand}</div>
-            <Sidebar.Toggle labels={{ expand: 'Show labels', collapse: 'Hide labels' }} showTooltip tooltipSide="right" />
             <Sidebar.Nav aria-label="Main">
               <NavMenu>
                 <NavMenu.Item data-site-search aria-keyshortcuts="Meta+K Control+K" icon="search" current={searching ? 'page' : undefined} onClick={() => setOpen(true)} aria-haspopup="dialog"

@@ -26,7 +26,7 @@ export function Discussions() {
                 </Link>
                 <div>
                   <Link to={`/film/${f.id}`}>{f.title}</Link>
-                  <div className="meta">{f.year}{f.director && ` · ${f.director}`}</div>
+                  <div className="meta">{f.year}{f.director && `, ${f.director}`}</div>
                 </div>
               </li>
             ))}
@@ -35,14 +35,14 @@ export function Discussions() {
       }
     >
       <div className="title-row">
-        <h1 className="h1">Popular discussions</h1>
-        <SegmentedControl aria-label="Which films" value={view} onValueChange={(v) => setView(v as 'seen' | 'all')} variant="outline" size="sm">
-          <SegmentedControl.Item value="seen">Films I saw</SegmentedControl.Item>
+        <h1 className="h1 browse-title">Popular discussions</h1>
+        <SegmentedControl className="discussion-filter" aria-label="Which films" value={view} onValueChange={(v) => setView(v as 'seen' | 'all')} variant="outline" size="sm">
+          <SegmentedControl.Item value="seen">Films I've seen</SegmentedControl.Item>
           <SegmentedControl.Item value="all">All films</SegmentedControl.Item>
         </SegmentedControl>
       </div>
       <ThreadTable
-        threads={threads} label="Popular discussions"
+        key={view} threads={threads} label="Popular discussions" paginate
         empty={<><p>No one has discussed a film that you watched yet.</p><Button href="#/new" label="Start a discussion" variant="outline" /></>}
       />
     </Columns>

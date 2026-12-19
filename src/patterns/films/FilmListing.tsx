@@ -127,7 +127,7 @@ export default function FilmListing({ films, hasSeen, defaultQuery = '', default
 
   return (
     <div className="film-listing" ref={root}>
-      <h1 id={titleId} className="film-listing__title">
+      <h1 id={titleId} className="film-listing__title browse-title">
         Films
       </h1>
 

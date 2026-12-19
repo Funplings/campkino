@@ -44,7 +44,7 @@ export function StatsPage() {
     ['Posted this week', n(thisWeek?.posters ?? 0), `of ${n(t.members)} members`],
     ['Discussions', n(t.discussions), `${n(t.posts)} posts`],
     ['Films logged', n(t.viewings)],
-    ['Invite links used', `${n(t.links_used)} of ${n(t.links_made)}`, t.links_made ? `${usedShare}% · ${n(t.links_open)} still open` : undefined],
+    ['Invite links used', `${n(t.links_used)} of ${n(t.links_made)}`, t.links_made ? `${usedShare}%, ${n(t.links_open)} still open` : undefined],
   ];
 
   return (

@@ -14,4 +14,4 @@ export type FilmRating = { memberId: string; filmId: string; score: number };
 /** `authorId` is empty when the author left. */
 export type Post = { id: string; authorId: string; at: number; body: string; replyTo?: string };
 /** posts[0] is the opening post. */
-export type Thread = { id: string; title: string; filmIds: string[]; posts: Post[] };
+export type Thread = { id: string; title: string; titleSpoiler: boolean; filmIds: string[]; posts: Post[] };

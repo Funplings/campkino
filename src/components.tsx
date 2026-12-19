@@ -1,13 +1,14 @@
-import { Avatar, Button, Card, Chip, Combobox, DataTable, TextInput, useToast, type DataTableProps } from '@tangible/ui';
-import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { Avatar, Button, Card, Chip, Combobox, DataTable, Icon, Pager, TextInput, useToast, type DataTableProps } from '@tangible/ui';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { usePhone } from './usePhone';
 import { NAME } from './name';
 import { ago, cleanTags, dateTime, sameFilm, useStore } from './store';
 import { posterUrl, useTmdbSearch } from './tmdb';
 import { needsDetails, type Film, type Thread } from './types';
 
 export function useTitle(title: string) {
-  useEffect(() => { document.title = `${title} · ${NAME}`; }, [title]);
+  useEffect(() => { document.title = `${title} — ${NAME}`; }, [title]);
 }
 
 /** Runs something that can fail on the server. Keeps the form as it is and says so when it fails. */
@@ -60,9 +61,25 @@ export function FilmLinks({ ids }: { ids: string[] }) {
 
 const MAX_POSTERS = 3;
 
+const postedOn = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+export function ThreadDate({ at }: { at: number }) {
+  return <time dateTime={new Date(at).toISOString()}>{postedOn.format(at)}</time>;
+}
+
+export function ReplyCount({ count }: { count: number }) {
+  return (
+    <Chip size="sm" className="thread-replies">
+      <Icon name="comments" size="md" />
+      <span>{count}<span className="tui-visually-hidden">{count === 1 ? ' reply' : ' replies'}</span></span>
+    </Chip>
+  );
+}
+
 /** The plain list from the old message boards. */
-export function ThreadTable({ threads, label, films = true, empty }: { threads: Thread[]; label: string; films?: boolean; empty?: ReactNode }) {
+export function ThreadTable({ threads, label, films = true, paginate = false, empty }: { threads: Thread[]; label: string; films?: boolean; paginate?: boolean; empty?: ReactNode }) {
   const { lastPost, film } = useStore();
+  const phone = usePhone();
   useDetails(films ? threads.flatMap((t) => t.filmIds) : []);
   // The same width in every row, so that the titles line up.
   const posters = films ? Math.min(MAX_POSTERS, Math.max(1, ...threads.map((t) => t.filmIds.length))) : 0;
@@ -85,11 +102,16 @@ export function ThreadTable({ threads, label, films = true, empty }: { threads: 
             </div>
           )}
           <div className="thread-cell__text">
+            {films && !phone && <div className="thread-films"><FilmLinks ids={t.filmIds} /></div>}
             <Link to={`/discussion/${t.id}`} className="thread-title">{t.title}</Link>
-            <div className="meta">by <MemberLink id={t.posts[0].authorId} /><span className="thread-date"> » {dateTime(t.posts[0].at)}</span></div>
-            {films && <div className="meta thread-films"><FilmLinks ids={t.filmIds} /></div>}
+            <div className="meta thread-author">
+              <MemberLink id={t.posts[0].authorId} avatar />
+              {phone && !films ? <ThreadDate at={t.posts[0].at} /> : <span className="thread-date">{dateTime(t.posts[0].at)}</span>}
+            </div>
+            {films && phone && <div className="meta thread-films"><FilmLinks ids={t.filmIds} /></div>}
             <div className="meta thread-cell__mobile">
-              {t.posts.length - 1} {t.posts.length === 2 ? 'reply' : 'replies'} · {ago(lastPost(t))}
+              <ReplyCount count={t.posts.length - 1} />
+              <span>{ago(lastPost(t))}</span>
             </div>
           </div>
         </div>
@@ -97,14 +119,32 @@ export function ThreadTable({ threads, label, films = true, empty }: { threads: 
     },
     { id: 'replies', header: 'Replies', enableSorting: false, cell: ({ row }) => row.original.posts.length - 1 },
     { id: 'latest', header: 'Latest post', enableSorting: false, cell: ({ row }) => <span className="nowrap">{ago(lastPost(row.original))}</span> },
-  ], [films, lastPost, film, posters]);
+  ], [films, phone, lastPost, film, posters]);
 
+  const top = useRef<HTMLDivElement>(null);
+  const [pageSize, setPageSize] = useState(20);
+  const [page, setPage] = useState(1);
+  const totalPages = Math.ceil(threads.length / pageSize);
+  const current = Math.min(page, totalPages);
+  const changePage = (next: number) => {
+    setPage(next);
+    top.current?.scrollIntoView({ block: 'start' });
+  };
+  const pager = paginate && threads.length > 20 && (
+    <Pager currentPage={current} totalPages={totalPages} onPageChange={changePage}
+      pageSize={pageSize} pageSizeOptions={[10, 20, 50]} navStyle="icon" mode={phone ? 'simple' : 'smart'}
+      onPageSizeChange={size => { setPageSize(size); changePage(1); }} />
+  );
   if (threads.length === 0) return <div className="empty">{empty ?? 'No discussions yet.'}</div>;
   return (
-    <DataTable
-      className="threads" aria-label={label} data={threads} columns={columns}
-      getRowId={(t) => t.id} initialPageSize={50} renderPagination={() => null}
-    />
+    <>
+      {pager && <div className="discussion-pager" ref={top}>{pager}</div>}
+      <DataTable
+        className="threads" aria-label={label} data={paginate ? threads.slice((current - 1) * pageSize, current * pageSize) : threads} columns={columns}
+        getRowId={(t) => t.id} initialPageSize={50} renderPagination={() => null}
+      />
+      {pager && <div className="discussion-pager">{pager}</div>}
+    </>
   );
 }
 
@@ -114,7 +154,7 @@ export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '
 const TMDB = 'tmdb:';
 
 /** Tangible's comboboxes leave filtering to the app. Keep TMDB relevance and include hand-entered titles. */
-export function useFilmOptions(query: string) {
+export function useFilmOptions(query: string, tmdbOnly = false) {
   const { data, filmName, addTmdbFilm } = useStore();
   const { films: found, pending, failed } = useTmdbSearch(query);
   const ours = useMemo(() => {
@@ -122,14 +162,15 @@ export function useFilmOptions(query: string) {
     const key = (title: string) => fold(title).replace(/^the /, '');
     const starts = (title: string) => key(title).startsWith(q) || fold(title).startsWith(q);
     return data.films
-      .filter((f) => fold(filmName(f.id)).includes(q))
+      .filter((f) => (!tmdbOnly || f.tmdbId) && fold(filmName(f.id)).includes(q))
       .sort((x, y) => Number(starts(y.title)) - Number(starts(x.title)) || key(x.title).localeCompare(key(y.title)))
       .map((f) => ({ id: f.id, label: filmName(f.id) }));
-  }, [data.films, filmName, query]);
+  }, [data.films, filmName, query, tmdbOnly]);
 
   const options: typeof ours = [];
   for (const t of found) {
-    const known = sameFilm(data.films, t);
+    const match = sameFilm(data.films, t);
+    const known = tmdbOnly && !match?.tmdbId ? undefined : match;
     const id = known?.id ?? `${TMDB}${t.tmdbId}`;
     if (!options.some((o) => o.id === id)) options.push({ id, label: known ? filmName(known.id) : `${t.title} (${t.year})` });
   }
@@ -143,12 +184,12 @@ export function useFilmOptions(query: string) {
 
 type PickerAria = { id?: string; 'aria-labelledby'?: string; 'aria-describedby'?: string };
 
-export function FilmCombobox({ value, onChange, ...aria }: PickerAria & { value?: string; onChange: (id: string | undefined) => void }) {
+export function FilmCombobox({ value, onChange, tmdbOnly, ...aria }: PickerAria & { tmdbOnly?: boolean; value?: string; onChange: (id: string | undefined) => void }) {
   const { filmName } = useStore();
   const [text, setText] = useState(value ? filmName(value) : '');
   const [query, setQuery] = useState('');
-  const { options, choose, status } = useFilmOptions(query);
-  const { act } = useAct('This film was not added. Try again.');
+  const { options, choose, status } = useFilmOptions(query, tmdbOnly);
+  const { busy, act } = useAct('This film was not added. Try again.');
   const pick = (id: string) => {
     setText(options.find((o) => o.id === id)?.label ?? '');
     void act(async () => {
@@ -157,7 +198,7 @@ export function FilmCombobox({ value, onChange, ...aria }: PickerAria & { value?
   };
   return (
     <Combobox
-      {...aria} value={value ?? ''} inputValue={text} clearable placeholder="Search for a film"
+      {...aria} disabled={busy} value={value ?? ''} inputValue={text} clearable placeholder="Search for a film"
       filterMode="when-searching" onQueryChange={setQuery}
       // Editing the text drops the old choice, so the form never saves a film the field doesn't show.
       onInputChange={(v) => { setText(v); if (value && v !== filmName(value)) onChange(undefined); }}
@@ -171,13 +212,27 @@ export function FilmCombobox({ value, onChange, ...aria }: PickerAria & { value?
   );
 }
 
-/** A comma or Enter adds a tag. `text` is the tag that is not added yet: the form saves it too. */
+/** Enter adds a tag. Save also includes any text still in the field. */
 export function TagsInput({ tags, onTags, text, onText, ...aria }: PickerAria & {
   tags: string[]; onTags: (tags: string[]) => void; text: string; onText: (text: string) => void;
 }) {
   const { myTags } = useStore();
   const list = useId();
-  const add = (more: string) => { onTags(cleanTags([...tags, more])); onText(''); };
+  const [show, setShow] = useState(false);
+  const [active, setActive] = useState(-1);
+  const query = fold(text);
+  const suggestions = show && query && tags.length < 30
+    ? myTags()
+      .filter(tag => !tags.includes(tag) && fold(tag).includes(query))
+      .sort((a, b) => Number(fold(b).startsWith(query)) - Number(fold(a).startsWith(query)))
+      .slice(0, 6)
+    : [];
+  const close = () => { setShow(false); setActive(-1); };
+  const add = (tag: string) => {
+    onTags(cleanTags([...tags, tag]));
+    onText('');
+    close();
+  };
   return (
     <div className="stack-sm">
       {tags.length > 0 && (
@@ -185,17 +240,33 @@ export function TagsInput({ tags, onTags, text, onText, ...aria }: PickerAria & 
           {tags.map((t) => <Chip key={t} removeLabel={`Remove ${t}`} onRemove={() => onTags(tags.filter((x) => x !== t))}>{t}</Chip>)}
         </div>
       )}
-      <TextInput
-        {...aria} value={text} list={list} autoComplete="off"
-        onChange={(e) => (e.target.value.includes(',') ? add(e.target.value) : onText(e.target.value))}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
-          // Enter never saves the form from here: it is too easy to press it one time too many.
-          if (e.key === 'Enter') { e.preventDefault(); add(text); }
-          if (e.key === 'Backspace' && !text) onTags(tags.slice(0, -1));
-        }}
-      />
-      <datalist id={list}>{myTags().filter((t) => !tags.includes(t)).map((t) => <option key={t} value={t} />)}</datalist>
+      <div className="tag-entry">
+        <TextInput
+          {...aria} value={text} autoComplete="off" maxLength={50} disabled={tags.length >= 30}
+          role="combobox" aria-autocomplete="list" aria-expanded={!!suggestions.length}
+          aria-controls={suggestions.length ? list : undefined}
+          aria-activedescendant={suggestions[active] ? `${list}-${active}` : undefined}
+          onFocus={() => setShow(true)} onClick={() => setShow(true)} onBlur={close}
+          onChange={(e) => { onText(e.target.value); setActive(-1); setShow(true); }}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === 'Enter') { e.preventDefault(); add(suggestions[active] ?? text); }
+            if (e.key === 'Escape') close();
+            if (e.key === 'Backspace' && !text) { onTags(tags.slice(0, -1)); close(); }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              setShow(true);
+              setActive(e.key === 'ArrowDown' ? Math.min(active + 1, suggestions.length - 1) : Math.max(-1, active - 1));
+            }
+          }}
+        />
+        {!!suggestions.length && <div className="tag-suggestions" id={list} role="listbox" aria-label="Your tags">
+          {suggestions.map((tag, i) => (
+            <button key={tag} type="button" role="option" tabIndex={-1} id={`${list}-${i}`} aria-selected={active === i}
+              onMouseDown={e => e.preventDefault()} onClick={() => add(tag)}>{tag}</button>
+          ))}
+        </div>}
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 type Film = { id: string; title: string; year: number; director: string; tmdbId: number };
 type Post = { id: string; authorId: string; at: number; body: string; replyTo?: string };
-type Thread = { id: string; title: string; filmIds: string[]; posts: Post[] };
+type Thread = { id: string; title: string; titleSpoiler: boolean; filmIds: string[]; posts: Post[] };
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -175,7 +175,7 @@ export function makeSeed() {
 
   /** Rows are [author, hours ago, body, index of the post it answers]. */
   const thread = (id: string, title: string, filmIds: string[], rows: [string, number, string, number?][]): Thread => ({
-    id, title, filmIds,
+    id, title, titleSpoiler: false, filmIds,
     posts: rows.map(([authorId, hours, body, to], i): Post => ({
       id: `${id}-${i}`, authorId, at: now - hours * HOUR, body, replyTo: to === undefined ? undefined : `${id}-${to}`,
     })),

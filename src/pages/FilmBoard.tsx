@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useWatchlist } from '../useWatchlist';
-import { Button, IconButton } from '@tangible/ui';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { MemberLink, NotFound, Poster, ThreadTable, useDetails, useTitle } from '../components';
-import { ago, sawWhen, useStore, useFilmViewings } from '../store';
+import { Button, Icon, IconButton } from '@tangible/ui';
+import { Link, useParams } from 'react-router-dom';
+import { NotFound, Poster, ThreadTable, useDetails, useTitle } from '../components';
+import { useStore } from '../store';
 import { FilmScore } from '../FilmScore';
 import { useState } from 'react';
 import { backdropUrl, filmService, profileUrl } from '../tmdb';
@@ -48,7 +48,7 @@ function Credits({ title, credits }: { title: string; credits: Credit[] }) {
               <Portrait key={profile} name={name} profile={profile} />
               <span>{name}</span>
             </Link>
-            {role && <p className="light">{role}</p>}
+            {role && <p className="light">{role.replaceAll(' · ', ', ')}</p>}
           </div>
         ))}
       </div>
@@ -58,13 +58,11 @@ function Credits({ title, credits }: { title: string; credits: Credit[] }) {
 
 export function FilmBoard() {
   const { id = '' } = useParams();
-  const [params] = useSearchParams();
   const { myLog, film, threadsFor } = useStore();
   const { saved, toggle, busy: saving, failed, retry } = useWatchlist();
   const f = film(id);
   useTitle(f ? f.title : 'Not found');
   useDetails([id]);
-  const { logCount, viewers, isError } = useFilmViewings(id);
   const { data: details } = useQuery({
     queryKey: ['overview', f?.tmdbId],
     queryFn: ({ signal }) => filmService<Overview>({ overview: f!.tmdbId! }, signal),
@@ -77,12 +75,6 @@ export function FilmBoard() {
   const directors = f.director?.split(', ') ?? [];
   const minutes = f.runtime ?? 0;
   const duration = [minutes >= 60 && `${Math.floor(minutes / 60)} hr`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');
-  const tabs = ['Overview', 'Discussions'];
-  const requested = params.get('tab');
-  // Keep links to the former tabs working.
-  const tab = requested === 'Posts' || requested === 'Discussion'
-    ? 'Discussions'
-    : tabs.find(label => label === requested) ?? 'Overview';
   const start = <Button href={`#/new?film=${id}`} label="Start a discussion" size="sm" variant="outline" leftIconName="edit-solid" />;
 
   return (
@@ -92,7 +84,17 @@ export function FilmBoard() {
         <Poster film={f} />
         <div className="film-info">
           <h1>{f.title}</h1>
-          <p className="light">{[f.year, duration, f.genres?.join(', ')].filter(Boolean).join(' · ')}</p>
+          <p className="film-metadata light">
+            {!!f.year && <span><Icon name="calendar" label="Year" />{f.year}</span>}
+            {duration && <span><Icon name="clock" label="Runtime" />{duration}</span>}
+            {!!f.genres?.length && <span>
+              <svg role="img" aria-label="Genre" width="1em" height="1em" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+                <path d="M2 2h8l8 8-8 8-8-8Z" />
+                <circle cx="6.5" cy="6.5" r="1.25" />
+              </svg>
+              {f.genres.join(', ')}
+            </span>}
+          </p>
           {!!directors.length && <p className="light">Directed by {directors.map((name, i) =>
             <span key={name}>{i > 0 && ', '}<Link to={personLink(name)}>{name}</Link></span>)}</p>}
         </div>
@@ -100,59 +102,22 @@ export function FilmBoard() {
           <IconButton disabled={saving} icon={failed ? 'undo' : saved.has(id) ? 'bookmark-solid' : 'bookmark'} variant="outline" size="sm"
             label={failed ? 'Retry loading watchlist' : saved.has(id) ? 'Remove from watchlist' : 'Add to watchlist'} showTooltip onClick={failed ? retry : () => toggle(id)} />
           <Button href={mine ? `#/log?edit=${mine.id}` : `#/log?film=${id}`} theme="primary" variant="solid" size="sm"
-            label={mine ? 'Edit log' : 'Log & rate'} />
+            label={mine ? 'Edit log' : 'Log this film'} />
           {mine && <Button href={`#/log?film=${id}`} variant="outline" size="sm" label="Log again" />}
         </div>
         {details?.synopsis && <p className="film-synopsis">{details.synopsis}</p>}
       </header>
-      <nav aria-label="Film sections" className="film-tabs">
-        {tabs.map((label) => <Link key={label} aria-current={label === tab ? 'page' : undefined}
-          to={label === 'Overview' ? `/film/${id}` : `?tab=${encodeURIComponent(label)}`}>{label}</Link>)}
-      </nav>
-      {tab === 'Overview' && (
-        <div className="film-columns">
-          <div className="stack">
-            <section className="stack-sm">
-              <div className="title-row"><h2>Discussions</h2>{start}</div>
-              {!threads.length && <p className="light">No discussions yet. Start the first one.</p>}
-              <div className="film-previews">
-                {threads.slice(0, 2).map((t) => (
-                  <article className="film-preview" key={t.id}>
-                    <div className="title-row"><MemberLink id={t.posts[0].authorId} /><span className="light">{ago(t.posts[0].at)}</span></div>
-                    <Link to={`/discussion/${t.id}`}>{t.title}</Link>
-                    <p className="light">{t.posts[0].body}</p>
-                  </article>
-                ))}
-              </div>
-              {!!threads.length && <div><Link to="?tab=Discussions">{threads.length === 1 ? 'View discussion' : `All ${threads.length} discussions`}</Link></div>}
-            </section>
-            <Credits title="Cast" credits={details?.cast ?? (f.cast ?? []).slice(0, 6).map(name => ({ name, role: '' }))} />
-            <Credits title="Crew" credits={details?.crew ?? directors.map(name => ({ name, role: 'Director' }))} />
-          </div>
-          <aside className="stack">
-            <FilmScore id={id} />
-            <section className="stack-sm">
-              <h2>Viewings</h2>
-              {isError ? <p>Couldn’t load viewings.</p> : logCount === undefined ? <p>Loading viewings…</p> : <>
-                <div className="title-row">
-                  <span>{logCount} {logCount === 1 ? 'log' : 'logs'}</span>
-                  <Link to={`/film/${id}/talk`}>{viewers.length} {viewers.length === 1 ? 'member' : 'members'}</Link>
-                </div>
-                {viewers.slice(0, 5).map(({ memberId, date }) => (
-                  <div className="title-row" key={memberId}>
-                    <MemberLink id={memberId} avatar />
-                    <span className="light">{date ? sawWhen(date) : 'Rated without a log'}</span>
-                  </div>
-                ))}
-              </>}
-            </section>
-          </aside>
-        </div>
-      )}
-      {tab === 'Discussions' && <section className="stack-sm">
-        <div className="title-row"><h2>Discussions</h2>{start}</div>
-        <ThreadTable threads={threads} label={`Discussions about ${f.title}`} films={false} />
-      </section>}
+      <div className="film-columns">
+        <section className="stack-sm">
+          <div className="title-row"><h2>Discussions</h2>{start}</div>
+          <ThreadTable key={id} threads={threads} label={`Discussions about ${f.title}`} films={false} paginate />
+        </section>
+        <aside className="stack">
+          <FilmScore id={id} />
+          <Credits title="Cast" credits={details?.cast ?? (f.cast ?? []).slice(0, 6).map(name => ({ name, role: '' }))} />
+          <Credits title="Crew" credits={details?.crew ?? directors.map(name => ({ name, role: 'Director' }))} />
+        </aside>
+      </div>
     </article>
   );
 }

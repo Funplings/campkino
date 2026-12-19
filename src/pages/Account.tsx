@@ -217,7 +217,7 @@ function InviteTree({ members }: { members: MemberRow[] }) {
     return (
       <li key={m.id}>
         <Link to={`/member/${m.id}`}>{m.name}</Link>
-        {invited.length > 0 && <span className="meta"> · invited {invited.length}</span>}
+        {invited.length > 0 && <span className="meta"> invited {invited.length}</span>}
         {invited.length > 0 && <ul className="tree">{invited.map(branch)}</ul>}
       </li>
     );

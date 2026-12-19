@@ -11,9 +11,9 @@ const TMDB_DAYS = 150;
 
 export type Imported = { title: string; year: number; date: string; note: string; tags: string[] };
 
-/** "70s, Slow  cinema" gives "70s" and "slow cinema". */
+/** Normalize individual tags while preserving punctuation. */
 export const cleanTags = (text: string[]) =>
-  [...new Set(text.flatMap((t) => t.split(',')).map((t) => t.trim().replace(/\s+/g, ' ').toLowerCase().slice(0, 50)).filter(Boolean))].slice(0, 30);
+  [...new Set(text.map((t) => t.trim().replace(/\s+/g, ' ').toLowerCase().slice(0, 50)).filter(Boolean))].slice(0, 30);
 
 /** The film on our list that this TMDB film is, if any. */
 export const sameFilm = (films: Film[], t: TmdbFilm) =>
@@ -48,14 +48,14 @@ const loadMine = async (me: string) => (await rows('viewings', '*, private_notes
 async function loadTalk() {
   const [members, threads, ratings] = await Promise.all([
     rows('members', 'id, name, bio, owner'),
-    rows('threads', 'id, title, thread_films(film_id, position), posts(id, author_id, body, reply_to, created_at)'),
+    rows('threads', 'id, title, title_spoiler, thread_films(film_id, position), posts(id, author_id, body, reply_to, created_at)'),
     rows('film_ratings', '*'),
   ]);
   return {
     members: members as Member[],
     ratings: ratings.map((r): FilmRating => ({ memberId: r.member_id, filmId: r.film_id, score: r.score })),
     threads: threads.filter((t) => t.posts.length).map((t): Thread => ({
-      id: t.id, title: t.title,
+      id: t.id, title: t.title, titleSpoiler: t.title_spoiler,
       filmIds: t.thread_films.sort((a: any, b: any) => a.position - b.position).map((f: any) => f.film_id),
       posts: t.posts
         .map((p: any) => ({ id: p.id, authorId: p.author_id ?? '', at: Date.parse(p.created_at), body: p.body, replyTo: p.reply_to ?? undefined }))
@@ -78,7 +78,7 @@ export type Actions = {
   addDetails: (filmId: string) => Promise<unknown>;
   saveLog: (input: { id?: string; filmId: string; date: string; note: string; tags: string[] }, rating?: number | null) => Promise<void>;
   /** Each discussion belongs to one film. */
-  addThread: (title: string, filmId: string, body: string) => Promise<string>;
+  addThread: (title: string, filmId: string, body: string, titleSpoiler: boolean) => Promise<string>;
   addPost: (threadId: string, body: string, replyTo?: string) => Promise<string>;
   /** Adds viewings that you did not log yet. Returns how many were new. */
   importLogs: (entries: Imported[]) => Promise<number>;
@@ -160,9 +160,9 @@ function useActions(me: Member): Actions {
           : supabase.rpc('save_rated_viewing', { ...args, rating }));
         await reload('mine', 'talk', 'viewings');
       },
-      addThread: async (title, filmId, body) => {
+      addThread: async (title, filmId, body, titleSpoiler) => {
         const id = crypto.randomUUID();
-        await must(supabase.rpc('start_thread', { thread_id: id, title, film_ids: [filmId], body }));
+        await must(supabase.rpc('start_thread', { thread_id: id, title, film_ids: [filmId], body, title_spoiler: titleSpoiler }));
         await reload('talk');
         return id;
       },

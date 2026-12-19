@@ -30,7 +30,7 @@ export function Watched() {
     const rows = parseCsv(await f.text()).flatMap((r) => {
       const date = r['Watched Date'] || r.Date;
       const year = Number(r.Year);
-      return r.Name && year && /^\d{4}-\d\d-\d\d$/.test(date ?? '') ? [{ title: r.Name, year, date, note: r.Review ?? '', tags: cleanTags([r.Tags ?? '']) }] : [];
+      return r.Name && year && /^\d{4}-\d\d-\d\d$/.test(date ?? '') ? [{ title: r.Name, year, date, note: r.Review ?? '', tags: cleanTags((r.Tags ?? '').split(',')) }] : [];
     });
     if (!rows.length) {
       toast({ theme: 'danger', title: 'No films found', description: 'Choose diary.csv or watched.csv from your Letterboxd export.' });
@@ -45,7 +45,7 @@ export function Watched() {
   return (
     <>
       <div className="title-row">
-        <h1 className="h1">Films watched</h1>
+        <h1 className="h1 browse-title">Films watched</h1>
         <Button href="#/log" leftIconName="plus" label="Log a film" />
         <Button variant="outline" leftIconName="upload" label="Import from Letterboxd" loading={busy} onClick={() => file.current?.click()} />
         <input

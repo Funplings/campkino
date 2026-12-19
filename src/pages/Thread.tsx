@@ -1,7 +1,7 @@
 import { Avatar, Button, Card, Dropdown, IconButton, Textarea } from '@tangible/ui';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Columns, FilmLinks, MemberLink, NotFound, Panel, Poster, useAct, useDetails, useTitle } from '../components';
+import { FilmLinks, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
 import { ago, useStore } from '../store';
 import type { Post, Thread } from '../types';
 
@@ -29,7 +29,7 @@ export function ThreadPage() {
 }
 
 function ThreadView({ t }: { t: Thread }) {
-  const { data, film, filmName, nameOf, me, addPost } = useStore();
+  const { film, addPost } = useStore();
   const [newId, setNewId] = useState<string>();
   const [newestFirst, setNewestFirst] = useState(false);
   useTitle(t.title);
@@ -41,82 +41,55 @@ function ThreadView({ t }: { t: Thread }) {
 
   const { opener, replies } = arrange(t);
   const count = t.posts.length - 1;
-  const next = data.threads.filter((x) => x.id !== t.id && x.filmIds.some((f) => t.filmIds.includes(f)));
   const send = (replyTo?: string) => async (body: string) => setNewId(await addPost(t.id, body, replyTo));
-  const hint = opener.authorId === me.id ? 'Add to your post…' : `Reply to ${nameOf(opener.authorId)}…`;
 
   return (
-    <>
+    <div className="discussion-page stack">
       <nav className="crumbs" aria-label="Where you are">
         <Link to="/discussions">← Discussions</Link> / <FilmLinks ids={t.filmIds} />
       </nav>
-      <Columns
-        side={
-          <>
-            <Panel title={t.filmIds.length > 1 ? 'Films' : 'Film'}>
-              <ul className="list">
-                {t.filmIds.map((id) => (
-                  <li key={id} className="stack-sm">
-                    <div>
-                      {filmName(id)}
-                      {film(id)?.director && <div className="meta">Directed by {film(id)?.director}</div>}
-                    </div>
-                    <Button href={`#/film/${id}`} variant="outline" theme="secondary" size="sm" label="Open film page" rightIconName="arrow-right" className="pill" aria-label={`Open the page of ${filmName(id)}`} />
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-            {next.length > 0 && (
-              <Panel title="Read next">
-                <ul className="list">{next.slice(0, 4).map((x) => <li key={x.id}><Link to={`/discussion/${x.id}`}>{x.title}</Link></li>)}</ul>
-              </Panel>
-            )}
-          </>
-        }
-      >
-        <Card as="div" variant="elevated" className="thread">
-          <article className="thread__part stack-sm" id={`post-${opener.id}`}>
-            <div className="film-head thread-head">
-              <div className="thread-head__posters">
-                {t.filmIds.map((id) => {
-                  const f = film(id);
-                  return f?.poster && <Link key={id} to={`/film/${id}`}><Poster film={f} /></Link>;
-                })}
-              </div>
-              <div className="stack-sm">
-                <div className="meta">{ago(opener.at)}</div>
-                <h1 className="h1">{t.title}</h1>
-                <div><MemberLink id={opener.authorId} avatar /></div>
-              </div>
+      <Card as="div" variant="elevated" className="thread">
+        <article className="thread__part stack-sm" id={`post-${opener.id}`}>
+          <div className="film-head thread-head">
+            <div className="thread-head__posters">
+              {t.filmIds.map((id) => {
+                const f = film(id);
+                return f?.poster && <Link key={id} to={`/film/${id}`}><Poster film={f} /></Link>;
+              })}
             </div>
-            <p className="prose">{opener.body}</p>
-          </article>
+            <div className="stack-sm">
+              <div className="meta">{ago(opener.at)}</div>
+              <h1 className="h1">{t.title}</h1>
+              <div><MemberLink id={opener.authorId} avatar /></div>
+            </div>
+          </div>
+          <p className="prose">{opener.body}</p>
+        </article>
 
-          <div className="thread__part"><Composer hint={hint} onSend={send()} /></div>
+        <div className="thread__part"><Composer onSend={send()} /></div>
 
-          {count > 0 && (
-            <>
-              <section className="thread__part stack" aria-label="Replies">
-                <div className="title-row meta">
-                  <span>{count} {count === 1 ? 'reply' : 'replies'}</span>
-                  <Dropdown>
-                    <Dropdown.Trigger asChild>
-                      <Button variant="ghost" theme="secondary" size="sm" label={`Sort: ${newestFirst ? 'New' : 'Old'}`} rightIconName="chevron-down-small" />
-                    </Dropdown.Trigger>
-                    <Dropdown.Content align="end">
-                      <Dropdown.Item onSelect={() => setNewestFirst(false)}>Old first</Dropdown.Item>
-                      <Dropdown.Item onSelect={() => setNewestFirst(true)}>New first</Dropdown.Item>
-                    </Dropdown.Content>
-                  </Dropdown>
-                </div>
-                {(newestFirst ? [...replies].reverse() : replies).map((r) => <ReplyView key={r.post.id} reply={r} starter={opener.authorId} newId={newId} send={send} />)}
-              </section>
-              <div className="thread__part"><Composer hint={hint} onSend={send()} /></div>
-            </>
-          )}
-        </Card>
-      </Columns>
-    </>
+        {count > 0 && (
+          <>
+            <section className="thread__part stack" aria-label="Replies">
+              <div className="title-row meta">
+                <span>{count} {count === 1 ? 'reply' : 'replies'}</span>
+                <Dropdown>
+                  <Dropdown.Trigger asChild>
+                    <Button variant="ghost" theme="secondary" size="sm" label={`Sort: ${newestFirst ? 'New' : 'Old'}`} rightIconName="chevron-down-small" />
+                  </Dropdown.Trigger>
+                  <Dropdown.Content align="end">
+                    <Dropdown.Item onSelect={() => setNewestFirst(false)}>Old first</Dropdown.Item>
+                    <Dropdown.Item onSelect={() => setNewestFirst(true)}>New first</Dropdown.Item>
+                  </Dropdown.Content>
+                </Dropdown>
+              </div>
+              {(newestFirst ? [...replies].reverse() : replies).map((r) => <ReplyView key={r.post.id} reply={r} starter={opener.authorId} newId={newId} send={send} />)}
+            </section>
+            <div className="thread__part"><Composer onSend={send()} /></div>
+          </>
+        )}
+      </Card>
+    </div>
   );
 }
 
@@ -139,7 +112,7 @@ function ReplyView({ reply: { post: p, to, replies }, starter, newId, send }: { 
         <article id={`post-${p.id}`} className={`stack-xs${p.id === newId ? ' post--new' : ''}`}>
           <div className="post__head">
             <MemberLink id={p.authorId} />
-            <span className="meta">{ago(p.at)}{to && ` · replying to ${to.authorId === me.id ? 'you' : nameOf(to.authorId)}`}</span>
+            <span className="meta">{ago(p.at)}{to && `, replying to ${to.authorId === me.id ? 'you' : nameOf(to.authorId)}`}</span>
             {p.authorId === starter && <abbr className="meta op" title="Started this discussion">OP</abbr>}
           </div>
           <p className="prose">{p.body}</p>
@@ -154,7 +127,7 @@ function ReplyView({ reply: { post: p, to, replies }, starter, newId, send }: { 
           </div>
           {/* Hidden, not removed, so that a draft is still there when you open it again. */}
           <div hidden={!answering}>
-            <Composer focus={answering} hint={p.authorId === me.id ? 'Add to your reply…' : `Reply to ${name}…`} onSend={async (body) => { await send(p.id)(body); setAnswering(false); setOpen(true); }} />
+            <Composer focus={answering} label={`Reply to ${name}`} onSend={async (body) => { await send(p.id)(body); setAnswering(false); setOpen(true); }} />
           </div>
         </article>
         {open && replies.map((r) => <ReplyView key={r.post.id} reply={r} starter={starter} newId={newId} send={send} />)}
@@ -163,7 +136,7 @@ function ReplyView({ reply: { post: p, to, replies }, starter, newId, send }: { 
   );
 }
 
-function Composer({ hint, focus = false, onSend }: { hint: string; focus?: boolean; onSend: (body: string) => Promise<void> }) {
+function Composer({ label = 'Reply', focus = false, onSend }: { label?: string; focus?: boolean; onSend: (body: string) => Promise<void> }) {
   const { me } = useStore();
   const { busy, act } = useAct('Your reply was not posted. Try again.');
   const [body, setBody] = useState('');
@@ -178,14 +151,11 @@ function Composer({ hint, focus = false, onSend }: { hint: string; focus?: boole
     <form className="composer" onSubmit={send}>
       <Avatar name={me.name} size="sm" decorative />
       <div className="stack-xs">
-        <div className="composer__box">
-          <Textarea
-            ref={setBox} rows={2} autoResize aria-label={hint} placeholder={hint} value={body} onChange={(e) => setBody(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(e); }}
-          />
-          <IconButton type="submit" icon="send-solid" label="Post reply" theme="primary" variant="solid" shape="circle" disabled={!body.trim()} loading={busy} />
-        </div>
-        <div className="meta composer__hint">⌘ / Ctrl + Enter to post</div>
+        <Textarea
+          ref={setBox} rows={2} autoResize aria-label={label} value={body} onChange={(e) => setBody(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(e); }}
+        />
+        <IconButton type="submit" icon="send-solid" label="Post reply" size="sm" theme="primary" variant="solid" shape="circle" disabled={!body.trim()} loading={busy} />
       </div>
     </form>
   );
