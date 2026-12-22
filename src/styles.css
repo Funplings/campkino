@@ -361,3 +361,17 @@ form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
 .discussion-pager .tui-pager__item { border-color: var(--tui-pager-item-border); }
 
 .discussion-filter { --tui-segmented-radius: 6px; --tui-segmented-item-radius: 4px; }
+
+/* Toast portals need a matching foreground and surface in both color schemes. */
+.tui-toast {
+  --tui-notice-bg: var(--tui-color-bg-elevated);
+  --tui-notice-fg: var(--tui-color-fg);
+  --tui-notice-border: var(--tui-color-divider);
+  border-inline-start: 4px solid var(--_stripe);
+}
+@media (max-width: 767px) {
+  body:has(.site-shell__bar) .tui-toast-region.is-placement-bottom {
+    inset-block-end: calc(68px + env(safe-area-inset-bottom));
+    --tui-toast-inset: var(--tui-spacing-md);
+  }
+}
