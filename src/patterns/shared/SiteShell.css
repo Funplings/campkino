@@ -5,95 +5,19 @@
 .site-shell {
   --site-header-height: 56px;
   --site-bar-height: 68px;
-  --site-mark-size: 28px;
-  /* The sidebar, open: room for the longest label and its count, and no more
-     (TUI's own is 320px). Longer labels end in an ellipsis. */
-  --site-side-width: 15rem;
-  /* TUI's tray: one 40px row with the sidebar's padding either side. The
-     mark and the site's name line up with it. */
-  --site-tray-row: 2.5rem;
-  --site-tray-gutter: var(--tui-spacing-md);
-  /* The widest the site's name can be in the open sidebar: fixed, so it
-     doesn't reflow while the sidebar's width changes */
-  --site-label-max: calc(
-    var(--site-side-width) - 2 * var(--site-tray-gutter) - var(--site-tray-row) - var(--tui-spacing-md)
-  );
-
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   min-height: 100dvh;
   background: var(--tui-color-bg-surface);
   color: var(--tui-color-fg);
 }
 
-.site-shell__side {
-  position: sticky;
-  top: 0;
-  align-self: start;
-  height: 100dvh;
-}
-
-.site-shell__brand {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--tui-spacing-xs);
-  min-inline-size: 0;
-  border-radius: var(--tui-radius-md);
-  color: inherit;
-  font-size: var(--tui-typography-size-md);
-  font-weight: var(--tui-typography-weight-semibold);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.site-shell__brand:focus-visible {
-  outline: var(--tui-focus-ring-width) solid var(--tui-color-focus-ring);
-  outline-offset: var(--tui-focus-ring-offset);
-}
-
-.site-shell__mark {
-  display: grid;
-  place-items: center;
-  font: bold 14px var(--font-heading);
-  color: var(--tui-color-bg);
-  flex: none;
-  inline-size: var(--site-mark-size);
-  block-size: var(--site-mark-size);
-  border-radius: var(--tui-radius-md);
-  background: var(--tui-color-fg);
-}
-
-/*
- * The sidebar is a collapsible Tangible UI Sidebar with a NavMenu in it, so
- * the tray is TUI's own icon rail, in TUI's own look: the same rows, clipped
- * to their icons, with tooltips and the count on the bell's corner. Only its
- * open width is set here.
- */
-.tui-interface .tui-sidebar.site-shell__sidebar {
-  --tui-sidebar-width: var(--site-side-width);
-}
-
-/* The mark, centred on the column of icons under it */
-.site-shell__top {
-  display: flex;
-  align-items: center;
-  min-block-size: var(--site-tray-row);
-  padding-block-start: var(--site-tray-gutter);
-  padding-inline-start: calc(var(--site-tray-gutter) + (var(--site-tray-row) - var(--site-mark-size)) / 2);
-}
-
-.site-shell__brand-name {
-  max-inline-size: var(--site-label-max);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* The search button's key hint, at its row's end */
-.site-nav-shortcut {
-  color: var(--tui-color-fg-muted);
-  font: inherit;
-  font-size: var(--tui-typography-size-xs);
-}
+.site-shell__brand { display: flex; justify-self: start; }
+.site-shell__search { width: 100%; }
+.site-shell__search > * { width: 100%; }
+.site-shell__films { display: inline-flex; align-items: center; gap: 6px; color: inherit; font-size: 15px; font-weight: 700; text-decoration: none; margin-right: 16px; }
+.site-shell__films:hover { text-decoration: underline; }
 
 .site-shell__content {
   container: page / inline-size;
@@ -161,6 +85,18 @@
   padding-inline: var(--tui-spacing-md);
   border-block-end: var(--tui-border-width) solid var(--tui-color-border);
   background: var(--tui-color-bg);
+}
+
+@media (min-width: 768px) {
+  .site-shell__header {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr min(42vw, 440px) 1fr;
+    min-height: 76px;
+    padding-inline: max(var(--tui-spacing-xl), (100% - 1120px) / 2);
+  }
+  .site-shell__header-account { justify-self: end; }
+  .site-shell__content { width: 100%; max-width: 1280px; box-sizing: border-box; justify-self: center; }
 }
 
 .site-shell__header-account {

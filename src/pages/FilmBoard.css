@@ -112,3 +112,19 @@
   .film-board .thread-author { column-gap: 12px; }
   .film-board .thread-cell__text .thread-cell__mobile { grid-area: auto; justify-self: end; }
 }
+
+.viewing-history summary { font: 600 15px/1.4 var(--font-heading); }
+.viewing-history .title-row { display: grid; grid-template-columns: 1fr auto; }
+.viewing-history .title-row a { grid-column: 2; grid-row: 1; }
+.viewing-history .tui-rating {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  width: min(180px, 100%);
+}
+.viewing-history .tui-rating :is(.tui-rating__item, .tui-rating__star, .tui-icon, svg) {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}

@@ -1,29 +1,42 @@
-import { Button, Chip, useToast } from '@tangible/ui';
-import { useEffect, useRef, useState } from 'react';
+import { Button, Checkbox, Chip, SearchInput, Select, useToast } from '@tangible/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { tagLink, useAct, useDetails, useTitle } from '../components';
+import { fold, useAllDetails, useAct, useDetails, useTitle } from '../components';
 import { parseCsv } from '../csv';
-import { cleanTags, toDate, useStore } from '../store';
+import { cleanTags, useStore } from '../store';
 import { posterUrl } from '../tmdb';
-import type { Film, Log } from '../types';
+import type { Film } from '../types';
+
+import { watchedFilms, watchedOrders } from '../watched';
+import './Watched.css';
 
 export function Watched() {
   useTitle('Films watched');
-  const { data, film, myTags, importLogs } = useStore();
+  const { data, myTags, importLogs } = useStore();
   const { busy, act } = useAct('The import did not finish. Try again.');
   const { toast } = useToast();
   const file = useRef<HTMLInputElement>(null);
 
-  const tag = useSearchParams()[0].get('tag');
+  const [params, setParams] = useSearchParams();
+  const [showTags, setShowTags] = useState(false);
+  const [search, setSearch] = useState('');
   const tags = myTags();
-  // Preserve the poster grid and keep each viewing independently editable.
-  const history = new Map<string, Log[]>();
-  for (const log of data.logs) {
-    if (tag && !log.tags.includes(tag)) continue;
-    if (!history.has(log.filmId)) history.set(log.filmId, []);
-    history.get(log.filmId)!.push(log);
-  }
-  const films = [...history.keys()].flatMap(id => film(id) ?? []);
+  const selected = params.getAll('tag');
+  const order = params.get('sort') || 'watched';
+  const choices = tags.filter(tag => fold(tag).includes(fold(search)));
+  const films = useMemo(() => watchedFilms(data.films, data.logs, params.getAll('tag'), order),
+    [data.films, data.logs, params, order]);
+  useAllDetails(order === 'short' || order === 'long' ? films.map(f => f.id) : []);
+
+  const setTags = (values: string[]) => {
+    const next = new URLSearchParams(params);
+    next.delete('tag');
+    for (const tag of values) next.append('tag', tag);
+    setParams(next, { replace: true });
+  };
+  const toggle = (tag: string) => {
+    setTags(selected.includes(tag) ? selected.filter(t => t !== tag) : [...selected, tag]);
+  };
 
   /** Reads diary.csv, watched.csv or reviews.csv from a Letterboxd export. Ratings are ignored on purpose. */
   const importFile = async (f: File) => {
@@ -43,33 +56,63 @@ export function Watched() {
   };
 
   return (
-    <>
-      <div className="title-row">
-        <h1 className="h1 browse-title">Films watched</h1>
+    <div className="watched-page stack">
+      <h1 className="h1 browse-title">Films watched</h1>
+      <div className="watched-toolbar">
+        <Select value={order} aria-label="Sort films" onValueChange={value => {
+          const next = new URLSearchParams(params);
+          next.set('sort', String(value));
+          setParams(next, { replace: true });
+        }}>
+          <Select.Trigger />
+          <Select.Content>
+            {Object.entries(watchedOrders).map(([key, label]) => (
+              <Select.Option key={key} value={key}>{label}</Select.Option>
+            ))}
+          </Select.Content>
+        </Select>
+        <Button variant="outline" label="Filter by tag" leftIconName="filter-lines"
+          aria-expanded={showTags} onClick={() => setShowTags(!showTags)} />
         <Button href="#/log" leftIconName="plus" label="Log a film" />
+      </div>
+      {showTags && (
+        <section className="watched-tags stack-sm" aria-label="Filter by tag">
+          <SearchInput aria-label="Search tags" placeholder="Search tags" value={search} onValueChange={setSearch}
+            onKeyDown={e => {
+              if (e.key === 'Escape') setShowTags(false);
+              if (e.key === 'Enter' && search.trim()) {
+                const match = choices.find(t => fold(t) === fold(search)) ?? choices[0];
+                if (match && !selected.includes(match)) setTags([...selected, match]);
+                setSearch('');
+              }
+            }} />
+          <div className="row">
+            {choices.map(tag => <Checkbox key={tag} label={tag} checked={selected.includes(tag)}
+              onCheckedChange={() => { toggle(tag); setSearch(''); }} />)}
+            {!choices.length && <p>{tags.length ? 'No matching tags.' : 'Add tags when logging a film to filter by them here.'}</p>}
+          </div>
+        </section>
+      )}
+      <div className="row watched-summary">
+        <span role="status">{films.length} {films.length === 1 ? 'film' : 'films'}</span>
+        {selected.map(tag => <Chip key={tag} size="sm" onRemove={() => toggle(tag)}
+          removeLabel={`Remove ${tag}`}>{tag}</Chip>)}
+        {selected.length > 0 && <Button variant="link" size="sm" label="Clear filters" onClick={() => setTags([])} />}
+      </div>
+      {!films.length && <p>{selected.length ? 'No films match all selected tags.' : 'No films yet.'}</p>}
+      <ul className="poster-grid">{films.map(f => <Tile key={f.id} film={f} />)}</ul>
+      <div className="watched-import">
         <Button variant="outline" leftIconName="upload" label="Import from Letterboxd" loading={busy} onClick={() => file.current?.click()} />
         <input
           ref={file} type="file" accept=".csv,text/csv" hidden aria-label="Letterboxd CSV file"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }}
         />
       </div>
-      {tags.length > 0 && (
-        <nav className="row" aria-label="Tags">
-          <Chip as="a" href="#/watched" selected={!tag} aria-current={!tag || undefined}>All</Chip>
-          {tags.map((t) => <Chip key={t} as="a" href={tagLink(t)} selected={t === tag} aria-current={t === tag || undefined}>{t}</Chip>)}
-        </nav>
-      )}
-      {films.length === 0 && (tag
-        ? <p>No films have the tag “{tag}”.</p>
-        : <p>No films yet.</p>)}
-      <ul className="poster-grid">{films.map((f) => <Tile key={f.id} film={f} logs={history.get(f.id)!} />)}</ul>
-    </>
+    </div>
   );
 }
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-
-function Tile({ film: f, logs }: { film: Film; logs: Log[] }) {
+function Tile({ film: f }: { film: Film }) {
   const ref = useRef<HTMLLIElement>(null);
   const [near, setNear] = useState(false);
   // An import can add hundreds of films. We look up a poster only when its place comes near the screen.
@@ -82,22 +125,9 @@ function Tile({ film: f, logs }: { film: Film; logs: Log[] }) {
   const name = `${f.title} (${f.year})`;
   return (
     <li ref={ref}>
-      <Link to={`/film/${f.id}`} title={name}>
+      <Link to={`/film/${f.id}?logs=1`} title={name}>
         {f.poster ? <img src={posterUrl(f.poster)} srcSet={`${posterUrl(f.poster, 342)} 2x`} width={185} height={278} alt={name} loading="lazy" /> : name}
       </Link>
-      <details className="viewing-history">
-        <summary>{logs.length} {logs.length === 1 ? 'viewing' : 'viewings'}</summary>
-        {logs.map(log => (
-          <div key={log.id} className="stack-xs">
-            <time dateTime={log.date}>{dateFormat.format(toDate(log.date))}</time>
-            <div className="title-row">
-              <span>{log.score ? `${log.score}/10` : 'Unrated'}</span>
-              <Link to={`/log?edit=${log.id}`} aria-label={`Edit ${f.title} viewing on ${log.date}`}>Edit</Link>
-            </div>
-            {log.note && <p className="prose">{log.note}</p>}
-          </div>
-        ))}
-      </details>
     </li>
   );
 }

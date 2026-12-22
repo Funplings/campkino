@@ -1,20 +1,20 @@
 import { Button, Dropdown, useToast } from '@tangible/ui';
 import { useEffect, type ReactNode } from 'react';
-import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { NotFound } from './components';
 import { Invites, Joined, Profile } from './pages/Account';
+import { colorLabEnabled } from './colors';
 import { Colors } from './pages/Colors';
 import { StatsPage } from './pages/Stats';
 import { FilmBoard } from './pages/FilmBoard';
 import SiteShell from './patterns/shared/SiteShell';
+import { WatchlistPage } from './pages/FilmShelves';
 import { Films } from './pages/Films';
-import { Discussions } from './pages/Discussions';
 import { Home } from './pages/Home';
 import { LogFilm } from './pages/LogFilm';
 import { MemberPage } from './pages/Member';
 import { NewThread } from './pages/NewThread';
 import { OpenFilm } from './pages/OpenFilm';
-import { Search } from './pages/Search';
 import { Talk } from './pages/Talk';
 import { ThreadPage } from './pages/Thread';
 import { Watched } from './pages/Watched';
@@ -40,11 +40,12 @@ function AccountMenu({ trigger }: { trigger: ReactNode }) {
       <Dropdown.Trigger asChild>{trigger}</Dropdown.Trigger>
       <Dropdown.Content align="end">
         <Dropdown.Header>{me.name}</Dropdown.Header>
-        <Dropdown.Item onSelect={() => navigate(`/member/${me.id}`)}>My page</Dropdown.Item>
+        <Dropdown.Item onSelect={() => navigate(`/member/${me.id}`)}>Profile</Dropdown.Item>
+        <Dropdown.Item onSelect={() => navigate('/watched')}>Watched</Dropdown.Item>
         <Dropdown.Item onSelect={() => navigate('/profile')}>Edit profile</Dropdown.Item>
         {!demo && <Dropdown.Item onSelect={() => navigate('/invite')}>Invite friends</Dropdown.Item>}
         {me.owner && !demo && <Dropdown.Item onSelect={() => navigate('/stats')}>Stats</Dropdown.Item>}
-        {me.owner && <Dropdown.Item onSelect={() => navigate('/dev/colors')}>Colors</Dropdown.Item>}
+        {colorLabEnabled && me.owner && <Dropdown.Item onSelect={() => navigate('/dev/colors')}>Colors</Dropdown.Item>}
         <Dropdown.Separator />
         {demo ? (
           <>
@@ -85,7 +86,7 @@ export function App() {
     <SiteShell key={me.id} account={trigger => <AccountMenu trigger={trigger} />}>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/discussions" element={<Discussions />} />
+        <Route path="/discussions" element={<Navigate to="/" replace />} />
         <Route path="/films" element={<Films />} />
         <Route path="/log" element={<LogFilm />} />
         <Route path="/film/:id" element={<FilmBoard />} />
@@ -93,14 +94,15 @@ export function App() {
         <Route path="/tmdb/:id" element={<OpenFilm />} />
         <Route path="/discussion/:id" element={<ThreadPage />} />
         <Route path="/new" element={<NewThread />} />
+        <Route path="/watchlist" element={<WatchlistPage />} />
         <Route path="/watched" element={<Watched />} />
         <Route path="/member/:id" element={<MemberPage />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/invite" element={<Invites />} />
         <Route path="/join/:code" element={<Joined />} />
         <Route path="/stats" element={<StatsPage />} />
-        <Route path="/dev/colors" element={<Colors />} />
-        <Route path="/search" element={<Search />} />
+        {colorLabEnabled && <Route path="/dev/colors" element={<Colors />} />}
+        <Route path="/search" element={<Home />} />
         <Route path="*" element={<NotFound what="This page" />} />
       </Routes>
       <Footer />

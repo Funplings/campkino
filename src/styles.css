@@ -68,7 +68,7 @@ a { color: var(--tui-theme-primary-strong); text-underline-offset: 0.2em; }
 .member-head { display: flex; gap: var(--tui-spacing-md); align-items: center; }
 
 .threads { --tui-table-font-size: var(--text); }
-.threads td { vertical-align: middle; }
+.threads td { vertical-align: top; }
 .threads th { white-space: nowrap; font-weight: 400; }
 .thread-title { font-size: var(--text); font-weight: 600; text-decoration: none; }
 .thread-title:hover { text-decoration: underline; }
@@ -79,7 +79,6 @@ a { color: var(--tui-theme-primary-strong); text-underline-offset: 0.2em; }
 .thread-author .member-link { min-width: 0; overflow-wrap: anywhere; }
 .thread-replies .tui-chip__text { display: inline-flex; align-items: center; gap: 4px; line-height: 1; }
 @media (min-width: 768px) {
-  .threads td { vertical-align: top; }
   .thread-cell { gap: var(--tui-spacing-md); }
   .thread-cell .thread-posters { --width: 64px; }
   .thread-films { margin-bottom: 6px; }
@@ -159,10 +158,6 @@ a { color: var(--tui-theme-primary-strong); text-underline-offset: 0.2em; }
 form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
 
 /* Trending films on Home. */
-.trending { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--tui-spacing-sm); }
-.trending li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--tui-spacing-sm); align-items: center; }
-.trending__poster { display: block; width: 40px; height: 60px; border-radius: 3px; overflow: hidden; background: var(--tui-color-bg-muted); }
-.trending__poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* Stats: one number per tile. Text inks only. */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--tui-spacing-sm); margin: 0; padding: 0; list-style: none; }
@@ -247,8 +242,13 @@ form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
     --tui-typography-size-xl: 22px;
   }
 
-  .tui-interface :is(.tui-button, .tui-icon-button, .tui-input-group, .tui-segmented__item,
-    [role=option], [role=menuitem], .site-shell__brand) {
+  .tui-interface :is(.tui-button, .tui-icon-button, .tui-select__trigger) {
+    min-block-size: 36px;
+    min-inline-size: 40px;
+    padding-block: 4px;
+  }
+  .tui-interface .tui-segmented__item { min-block-size: 30px; }
+  .tui-interface :is(.tui-input-group:not(.tui-select__trigger), [role=option], [role=menuitem], .site-shell__brand) {
     min-block-size: 46px;
     min-inline-size: 46px;
   }

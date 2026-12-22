@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useWatchlist } from '../useWatchlist';
-import { Button, Icon, IconButton } from '@tangible/ui';
-import { Link, useParams } from 'react-router-dom';
-import { NotFound, Poster, ThreadTable, useDetails, useTitle } from '../components';
-import { useStore } from '../store';
+import { Button, Icon, IconButton, Rating } from '@tangible/ui';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { NotFound, tagLink, Poster, ThreadTable, useDetails, useTitle } from '../components';
+import { toDate, useStore } from '../store';
 import { FilmScore } from '../FilmScore';
 import { useState } from 'react';
 import { backdropUrl, filmService, profileUrl } from '../tmdb';
@@ -58,7 +58,8 @@ function Credits({ title, credits }: { title: string; credits: Credit[] }) {
 
 export function FilmBoard() {
   const { id = '' } = useParams();
-  const { myLog, film, threadsFor } = useStore();
+  const { data, film, threadsFor } = useStore();
+  const [params] = useSearchParams();
   const { saved, toggle, busy: saving, failed, retry } = useWatchlist();
   const f = film(id);
   useTitle(f ? f.title : 'Not found');
@@ -71,7 +72,8 @@ export function FilmBoard() {
   if (!f) return <NotFound what="This film" />;
 
   const threads = threadsFor(id);
-  const mine = myLog(id);
+  const logs = data.logs.filter(log => log.filmId === id);
+  const mine = logs[0];
   const directors = f.director?.split(', ') ?? [];
   const minutes = f.runtime ?? 0;
   const duration = [minutes >= 60 && `${Math.floor(minutes / 60)} hr`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');
@@ -108,10 +110,28 @@ export function FilmBoard() {
         {details?.synopsis && <p className="film-synopsis">{details.synopsis}</p>}
       </header>
       <div className="film-columns">
-        <section className="stack-sm">
-          <div className="title-row"><h2>Discussions</h2>{start}</div>
-          <ThreadTable key={id} threads={threads} label={`Discussions about ${f.title}`} films={false} paginate />
-        </section>
+        <div className="stack">
+          <section className="stack-sm">
+            <div className="title-row"><h2>Discussions</h2>{start}</div>
+            <ThreadTable key={id} threads={threads} label={`Discussions about ${f.title}`} films={false} paginate />
+          </section>
+          {mine && (
+            <details key={id} className="viewing-history" open={params.get('logs') === '1'}>
+              <summary>Your logs ({logs.length})</summary>
+              {logs.map(log => (
+                <div key={log.id} className="stack-xs">
+                  <div className="title-row">
+                    <time dateTime={log.date}>{toDate(log.date).toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
+                    {log.score ? <Rating readOnly max={10} value={log.score} size="sm" gap="0" theme="primary" /> : <span className="light">Unrated</span>}
+                    <Link to={`/log?edit=${log.id}`} aria-label={`Edit viewing on ${log.date}`}>Edit</Link>
+                  </div>
+                  {log.note && <p className="prose">{log.note}</p>}
+                  {!!log.tags.length && <div className="row">{log.tags.map(tag => <a key={tag} href={tagLink(tag)}>{tag}</a>)}</div>}
+                </div>
+              ))}
+            </details>
+          )}
+        </div>
         <aside className="stack">
           <FilmScore id={id} />
           <Credits title="Cast" credits={details?.cast ?? (f.cast ?? []).slice(0, 6).map(name => ({ name, role: '' }))} />

@@ -244,8 +244,20 @@ test('Nobody changes posts, threads or films of others', async () => {
   no(await bob.from('films').insert({ title: 'x', year: 2000, poster: '/x.jpg' }).select(), 'set a poster');
 });
 
+test('Favorite films are ordered, distinct, and editable only by their owner', async () => {
+  const other = ok(await alice.rpc('add_film', { title: `Second favorite ${run}`, year: 2000 }));
+  const picks = { favorite_1: other, favorite_2: film };
+  ok(await bob.from('members').update(picks).eq('id', bob.id).select().single());
+  assert.deepEqual(ok(await alice.from('members').select('favorite_1,favorite_2').eq('id', bob.id).single()), picks);
+  no(await alice.from('members').update({ favorite_1: null }).eq('id', bob.id).select(), 'edit another member’s favorites');
+  no(await bob.from('members').update({ favorite_4: film }).eq('id', bob.id).select(), 'duplicate a favorite');
+  no(await bob.from('members').update({ favorite_3: randomUUID() }).eq('id', bob.id).select(), 'favorite an unknown film');
+  ok(await bob.from('members').update({ favorite_1: null, favorite_2: null }).eq('id', bob.id));
+});
+
 test('Profiles: you change only yours, and you cannot make yourself the owner', async () => {
   ok(await bob.from('members').update({ bio: 'Hello' }).eq('id', bob.id).select().single());
+  no(await bob.from('members').update({ name: 'Renamed' }).eq('id', bob.id).select(), 'change own username');
   no(await bob.from('members').update({ bio: 'x' }).eq('id', alice.id).select(), 'change Alice');
   no(await bob.from('members').update({ owner: true }).eq('id', bob.id).select(), 'become owner');
   no(await bob.from('members').update({ active: true }).eq('id', bob.id).select(), 'become active');

@@ -122,7 +122,7 @@ export function ThreadTable({ threads, label, films = true, paginate = false, em
   ], [films, phone, lastPost, film, posters]);
 
   const top = useRef<HTMLDivElement>(null);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
   const totalPages = Math.ceil(threads.length / pageSize);
   const current = Math.min(page, totalPages);
@@ -130,7 +130,7 @@ export function ThreadTable({ threads, label, films = true, paginate = false, em
     setPage(next);
     top.current?.scrollIntoView({ block: 'start' });
   };
-  const pager = paginate && threads.length > 20 && (
+  const pager = paginate && threads.length > 10 && (
     <Pager currentPage={current} totalPages={totalPages} onPageChange={changePage}
       pageSize={pageSize} pageSizeOptions={[10, 20, 50]} navStyle="icon" mode={phone ? 'simple' : 'smart'}
       onPageSizeChange={size => { setPageSize(size); changePage(1); }} />
@@ -143,7 +143,6 @@ export function ThreadTable({ threads, label, films = true, paginate = false, em
         className="threads" aria-label={label} data={paginate ? threads.slice((current - 1) * pageSize, current * pageSize) : threads} columns={columns}
         getRowId={(t) => t.id} initialPageSize={50} renderPagination={() => null}
       />
-      {pager && <div className="discussion-pager">{pager}</div>}
     </>
   );
 }
@@ -323,7 +322,7 @@ export function NotFound({ what }: { what: string }) {
   return (
     <div className="stack">
       <h1 className="h1">{what} was not found</h1>
-      <div><Button href="#/discussions" label="Back to discussions" variant="outline" /></div>
+      <div><Button href="#/" label="Back to discussions" variant="outline" /></div>
     </div>
   );
 }

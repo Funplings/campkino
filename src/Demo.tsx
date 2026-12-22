@@ -126,7 +126,7 @@ export function Demo({ children }: { children: ReactNode }) {
         setData(next);
         return added;
       },
-      saveProfile: async (name, bio) => setData((d) => ({ ...d, members: d.members.map((m) => (m.id === me.id ? { ...m, name: name.trim(), bio: bio.trim() } : m)) })),
+      saveProfile: async (bio, favorites) => setData((d) => ({ ...d, members: d.members.map((m) => (m.id === me.id ? { ...m, bio: bio.trim(), favorites } : m)) })),
       viewings: async (where) => data.logs
         .filter((l) => ('film_id' in where ? l.filmId === where.film_id : l.memberId === where.member_id))
         .map((l) => ({ ...l, note: '', tags: [] })),

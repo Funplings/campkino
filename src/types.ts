@@ -7,7 +7,7 @@ export type Film = {
 
 /** A film that TMDB knows and that we have not copied everything for yet. */
 export const needsDetails = (f: Film) => !f.tmdbAt || (!!f.tmdbId && !f.genres);
-export type Member = { id: string; name: string; bio: string; owner: boolean };
+export type Member = { id: string; name: string; bio: string; owner: boolean; favorites?: (string | null)[] };
 /** One viewing. `note` and `tags` are private: the database gives them to nobody but their author, so they are empty for other people. */
 export type Log = { id: string; memberId: string; filmId: string; date: string; createdAt?: string; score?: number; note: string; tags: string[] };
 export type FilmRating = { memberId: string; filmId: string; score: number };

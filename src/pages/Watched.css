@@ -1,0 +1,13 @@
+.watched-page { width: 100%; max-width: 1120px; align-self: center; }
+.watched-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.watched-toolbar .tui-select__trigger-wrap { width: 205px; }
+.watched-toolbar a { margin-left: auto; }
+.watched-tags { padding: 14px; background: var(--tui-color-bg-muted); border-radius: 8px; }
+.watched-tags .row { max-height: 180px; overflow-y: auto; }
+.watched-summary { align-items: center; font-size: 14px; }
+.watched-import { align-self: flex-end; margin-top: 10px; }
+@media (max-width: 610px) {
+  .watched-toolbar .tui-select__trigger-wrap { width: 100%; }
+  .watched-toolbar { gap: 8px; }
+  .watched-toolbar .tui-button { padding-inline: 10px; }
+}

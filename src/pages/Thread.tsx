@@ -46,7 +46,7 @@ function ThreadView({ t }: { t: Thread }) {
   return (
     <div className="discussion-page stack">
       <nav className="crumbs" aria-label="Where you are">
-        <Link to="/discussions">← Discussions</Link> / <FilmLinks ids={t.filmIds} />
+        <Link to="/">← Discussions</Link> / <FilmLinks ids={t.filmIds} />
       </nav>
       <Card as="div" variant="elevated" className="thread">
         <article className="thread__part stack-sm" id={`post-${opener.id}`}>
