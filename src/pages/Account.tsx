@@ -1,22 +1,14 @@
-import { Button, Field, Modal, Textarea, TextInput, useToast } from '@tangible/ui';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { Button, Field, Modal, Textarea, TextInput } from '@tangible/ui';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useUnsavedChanges } from '../useUnsavedChanges';
-import { useAct, useDetails, useFilmOptions, useFocusRescue, useTitle } from '../components';
+import { useAct, useDetails, useFilmOptions, useTitle } from '../components';
 import { FavoritePosters } from './FavoritePosters';
 import { useStore } from '../store';
 import { forgetInviteCode } from '../invite';
-import { must, supabase } from '../supabase';
 
 export const EMAIL = /^\S+@\S+\.\S+$/;
 
-/** After a row's Remove: the Remove in the row that took its place, the one before it, else the heading. */
-const afterRow = (list: RefObject<HTMLUListElement | null>, index: number, heading: RefObject<HTMLHeadingElement | null>) => () => {
-  const removeIn = (row?: Element) => row?.querySelector('button:last-of-type');
-  const rows = [...list.current?.children ?? []];
-  return [removeIn(rows[index]), removeIn(rows[index - 1]), heading.current];
-};
 /** The database refuses a second member with the same name. */
 export const nameTaken = (e: unknown) => (e as { code?: string })?.code === '23505';
 
@@ -131,126 +123,5 @@ export function Joined() {
       <h1 className="h1">You are already a member</h1>
       <p>This invite link is for someone new. <Link to="/">Go to the home page</Link>.</p>
     </div>
-  );
-}
-
-type InviteLink = { code: string; created_at: string; expires_at: string; used_by: string | null; used_at: string | null };
-type MemberRow = { id: string; name: string; invited_by: string | null; invite_limit: number; owner: boolean; joined_at: string };
-
-/** The address that a friend opens. */
-export const inviteUrl = (code: string) => `${location.origin}/#/join/${code}`;
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-
-export function Invites() {
-  const { me } = useStore();
-  const { toast } = useToast();
-  const cache = useQueryClient();
-  const { busy, act } = useAct();
-  useTitle('Invite friends');
-
-  const links = useQuery({
-    queryKey: ['invite-links'],
-    queryFn: () => must(supabase.from('invite_links').select('code, created_at, expires_at, used_by, used_at').order('created_at', { ascending: false })),
-  });
-  const people = useQuery({
-    queryKey: ['invite-tree'],
-    queryFn: () => must(supabase.from('members').select('id, name, invited_by, invite_limit, owner, joined_at').order('joined_at')),
-  });
-  const all = (links.data ?? []) as InviteLink[];
-  const members = (people.data ?? []) as MemberRow[];
-  const name = (id: string | null) => members.find((m) => m.id === id)?.name ?? 'someone who left';
-  const now = Date.now();
-  const open = all.filter((l) => !l.used_at && Date.parse(l.expires_at) > now);
-  const used = all.filter((l) => l.used_at);
-  const limit = members.find((m) => m.id === me.id)?.invite_limit ?? 0;
-  const left = me.owner ? Infinity : Math.max(0, limit - open.length - used.length);
-
-  const reload = () => cache.invalidateQueries({ queryKey: ['invite-links'] });
-  const make = (howMany: number) => act(async () => {
-    await must(supabase.rpc('make_invite_links', { how_many: howMany }));
-    await reload();
-  });
-  const copy = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(inviteUrl(code));
-      toast({ stripe: true, theme: 'success', title: 'Link copied' });
-    } catch {
-      toast({ stripe: true, theme: 'danger', title: 'The link was not copied. Select it and copy it.' });
-    }
-  };
-  const remove = (code: string) => act(async () => {
-    await must(supabase.from('invite_links').delete().eq('code', code));
-    await reload();
-  });
-
-  const rescue = useFocusRescue();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const rows = useRef<HTMLUListElement>(null);
-
-  return (
-    <div className="stack form">
-      <h1 className="h1" ref={heading}>Invite friends</h1>
-      <section className="stack-sm">
-        <p>Each link lets one person join. A link stops working after 30 days.</p>
-        <p className="meta">{me.owner ? 'You can make as many links as you want.' : left === 1 ? 'You can make 1 more link.' : `You can make ${left} more links.`}</p>
-        <div className="row">
-          <Button theme="primary" label="Make a link" loading={busy} disabled={left < 1} focusableWhenDisabled onClick={() => void make(1)} />
-          {me.owner && <Button variant="outline" theme="primary" label="Make 5 links" disabled={busy} focusableWhenDisabled onClick={() => void make(5)} />}
-        </div>
-      </section>
-
-      {open.length > 0 && (
-        <section className="stack-sm">
-          <h2 className="h2">Open links</h2>
-          <ul className="list" ref={rows}>
-            {open.map((l, i) => (
-              <li key={l.code} className="invite-link">
-                <code className="invite-link__url">{inviteUrl(l.code)}</code>
-                <span className="meta">Ends {day(l.expires_at)}</span>
-                <span className="row">
-                  <Button size="sm" variant="outline" label="Copy" onClick={() => void copy(l.code)} />
-                  <Button size="sm" variant="link" theme="secondary" label="Remove" aria-label={`Remove the link that ends ${day(l.expires_at)}`}
-                    onClick={() => { rescue(afterRow(rows, i, heading)); void remove(l.code); }} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {used.length > 0 && (
-        <section className="stack-sm">
-          <h2 className="h2">Used links</h2>
-          <ul className="list">
-            {used.map((l) => <li key={l.code}>{l.used_by ? <Link to={`/member/${l.used_by}`}>{name(l.used_by)}</Link> : 'Someone who left'} <span className="meta">joined on {day(l.used_at!)}</span></li>)}
-          </ul>
-        </section>
-      )}
-
-      {me.owner && members.length > 0 && <InviteTree members={members} />}
-    </div>
-  );
-}
-
-/** Who invited whom. Only owners see this page section. */
-function InviteTree({ members }: { members: MemberRow[] }) {
-  const known = new Set(members.map((m) => m.id));
-  const roots = members.filter((m) => !m.invited_by || !known.has(m.invited_by));
-  const branch = (m: MemberRow): ReactNode => {
-    const invited = members.filter((x) => x.invited_by === m.id);
-    return (
-      <li key={m.id}>
-        <Link to={`/member/${m.id}`}>{m.name}</Link>
-        {invited.length > 0 && <span className="meta"> invited {invited.length}</span>}
-        {invited.length > 0 && <ul className="tree">{invited.map(branch)}</ul>}
-      </li>
-    );
-  };
-  return (
-    <section className="stack-sm">
-      <h2 className="h2">Who invited whom</h2>
-      <p className="meta">{members.length} {members.length === 1 ? 'member' : 'members'}</p>
-      <ul className="tree tree--top">{roots.map(branch)}</ul>
-    </section>
   );
 }

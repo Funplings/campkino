@@ -21,6 +21,9 @@ const anon = createClient(URL_, PUBLIC, off);
 /** Runs SQL as the database owner, for what no account may do. */
 const sql = (text) => execFileSync('docker', ['exec', '-i', 'supabase_db_betterboxd', 'psql', '-U', 'postgres', '-At', '-v', 'ON_ERROR_STOP=1'], { input: text, encoding: 'utf8' }).trim();
 
+const issueInvites = (member, count = 1) =>
+  sql(`select code from private.issue_invites('${member.id}', ${count})`).split('\n');
+
 const run = randomUUID().slice(0, 8);
 const address = (who) => `${who}-${run}@example.test`;
 const TABLES = ['imports', 'import_details', 'import_candidates', 'members', 'member_favorites', 'films', 'threads', 'people', 'film_credits', 'film_catalog', 'genres', 'posts', 'viewings', 'private_notes', 'film_ratings', 'legacy_film_ratings', 'watchlist', 'thread_follows', 'thread_reads', 'invites', 'invite_links'];
@@ -119,7 +122,7 @@ test('Nobody gets an account without an invite', async () => {
 test('Only a password set after joining can sign a member in', async () => {
   const password = randomUUID(), email = address('mallory');
   const c = createClient(URL_, PUBLIC, off);
-  const [{ code }] = ok(await alice.rpc('make_invite_links'));
+  const [code] = issueInvites(alice);
   ok(await c.auth.signUp({ email, password, options: { data: { invite: code } } }));
   const friend = await signIn('mallory');
   ok(await friend.rpc('join_site', { name: `Friend ${run}`, code }));
@@ -357,48 +360,50 @@ async function signUpWithLink(who, code) {
   return anon.auth.signInWithOtp({ email: address(who), options: { data: { invite: code } } });
 }
 
-test('Invite links: a member makes up to 3, an owner makes more', async () => {
-  no(await carol.rpc('make_invite_links', { how_many: 1 }), 'a non-member makes a link');
-  assert.equal(ok(await bob.rpc('make_invite_links', { how_many: 3 })).length, 3);
-  assert.ok((await bob.rpc('make_invite_links', { how_many: 1 })).error, 'a fourth link');
-  assert.equal(ok(await alice.rpc('make_invite_links', { how_many: 10 })).length, 10);
-  assert.ok((await alice.rpc('make_invite_links', { how_many: 50 })).error, 'too many at once');
+test('Only a database administrator can issue invitations during rollout', async () => {
+  for (const client of [anon, carol, bob, alice]) {
+    assert.ok((await client.rpc('make_invite_links', { how_many: 1 })).error);
+  }
+  assert.equal(sql(`select has_function_privilege('authenticated', 'private.issue_invites(uuid,integer)', 'execute')`), 'f');
+  assert.throws(() => issueInvites(carol), /active inviter/);
+  assert.throws(() => issueInvites(alice, 21), /1 to 20/);
+  assert.equal(issueInvites(alice, 2).length, 2);
 });
 
 test('Invite links: you see only your own, and you cannot make or change them by hand', async () => {
+  issueInvites(bob, 3);
   const mine = ok(await bob.from('invite_links').select());
   assert.ok(mine.length === 3 && mine.every((l) => l.made_by === bob.id));
   no(await bob.from('invite_links').insert({ made_by: bob.id }).select(), 'make a link by hand');
   no(await bob.from('invite_links').update({ expires_at: '2100-01-01' }).eq('code', mine[0].code).select(), 'make a link last longer');
   no(await bob.from('invite_links').update({ used_at: null }).eq('made_by', alice.id).select(), 'open a used link');
   no(await carol.from('invite_links').select(), 'a non-member reads links');
-  // Taking back an unused link gives the place back.
   ok(await bob.from('invite_links').delete().eq('code', mine[0].code).select());
-  ok(await bob.rpc('make_invite_links', { how_many: 1 }));
+  assert.equal(ok(await bob.from('invite_links').select()).length, 2);
 });
 
 test('An invite link lets one person join, and records who invited them', async () => {
-  const link = ok(await alice.rpc('make_invite_links', { how_many: 1 }))[0];
-  assert.equal(ok(await anon.rpc('registration_allowed', { code: link.code })), true);
-  assert.equal((await signUpWithLink('dave', link.code)).error, null);
+  const [code] = issueInvites(alice);
+  assert.equal(ok(await anon.rpc('registration_allowed', { code })), true);
+  assert.equal((await signUpWithLink('dave', code)).error, null);
   const dave = await signIn('dave');
-  ok(await dave.rpc('join_site', { name: `Dave ${run}`, code: link.code }));
+  ok(await dave.rpc('join_site', { name: `Dave ${run}`, code }));
   assert.equal(ok(await dave.from('members').select('invited_by').eq('id', dave.id).single()).invited_by, alice.id);
-  const used = ok(await alice.from('invite_links').select().eq('code', link.code).single());
+  const used = ok(await alice.from('invite_links').select().eq('code', code).single());
   assert.ok(used.used_by === dave.id && used.used_at);
-  assert.equal(ok(await anon.rpc('registration_allowed', { code: link.code })), false);
+  assert.equal(ok(await anon.rpc('registration_allowed', { code })), false);
   // The same link does not work again.
-  assert.ok((await signUpWithLink('erin', link.code)).error, 'a used link makes an account');
+  assert.ok((await signUpWithLink('erin', code)).error, 'a used link makes an account');
   assert.equal(sql(`select count(*) from auth.users where email = '${address('erin')}'`), '0');
 });
 
 test('A link that is old, unknown, or from a member who was shut out does not work', async () => {
   assert.ok((await signUpWithLink('frank', 'not-a-code')).error, 'an unknown code');
-  const [old, shut] = ok(await alice.rpc('make_invite_links', { how_many: 2 }));
-  sql(`update public.invite_links set expires_at = now() - interval '1 minute' where code = '${old.code}'`);
-  assert.ok((await signUpWithLink('frank', old.code)).error, 'an old link');
+  const [old, shut] = issueInvites(alice, 2);
+  sql(`update public.invite_links set expires_at = now() - interval '1 minute' where code = '${old}'`);
+  assert.ok((await signUpWithLink('frank', old)).error, 'an old link');
   sql(`update public.members set deactivated_at = now() where id = '${alice.id}'`);
-  assert.ok((await signUpWithLink('frank', shut.code)).error, 'a link from a member who was shut out');
+  assert.ok((await signUpWithLink('frank', shut)).error, 'a link from a member who was shut out');
   sql(`update public.members set deactivated_at = null where id = '${alice.id}'`);
   assert.equal(sql(`select count(*) from auth.users where email = '${address('frank')}'`), '0');
 });

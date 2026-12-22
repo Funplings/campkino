@@ -56,12 +56,6 @@ a { color: var(--tui-theme-primary-strong); text-underline-offset: 0.2em; }
 .list > li { padding-block: var(--tui-spacing-sm); border-top: 1px solid var(--tui-color-divider); }
 .list > li:first-child { border-top: 0; padding-top: 0; }
 .list > li:last-child { padding-bottom: 0; }
-.invite-link { display: grid; grid-template-columns: 1fr auto auto; gap: var(--tui-spacing-sm); align-items: center; }
-.invite-link__url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-small); }
-@container page (max-width: 570px) { .invite-link { grid-template-columns: 1fr auto; } .invite-link__url { grid-column: 1 / -1; } }
-.tree { margin: 0; padding-left: var(--tui-spacing-lg); list-style: none; border-left: 1px solid var(--tui-color-divider); }
-.tree--top { padding-left: 0; border-left: 0; }
-.tree li { padding-block: 2px; }
 .empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--tui-spacing-sm); color: var(--tui-color-fg-secondary); }
 
 .film-head { display: flex; gap: var(--tui-spacing-lg); align-items: flex-start; }
@@ -161,15 +155,6 @@ a { color: var(--tui-theme-primary-strong); text-underline-offset: 0.2em; }
 .lab__shade { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 84px; font-size: var(--tui-typography-size-xs); color: var(--tui-color-fg-secondary); }
 @container page (max-width: 760px) { .lab { grid-template-columns: minmax(0, 1fr); } }
 form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
-
-/* Trending films on Home. */
-
-/* Stats: one number per tile. Text inks only. */
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--tui-spacing-sm); margin: 0; padding: 0; list-style: none; }
-.tile { display: flex; flex-direction: column; gap: 2px; padding: var(--tui-spacing-md); border: 1px solid var(--tui-color-divider); border-radius: var(--tui-radius-md); }
-.tile__label { font-size: var(--text-small); color: var(--tui-color-fg-secondary); }
-.tile__value { font-size: var(--tui-typography-size-xl); line-height: 1.2; font-variant-numeric: tabular-nums; }
-.stats-table { --tui-table-font-size: var(--text); font-variant-numeric: tabular-nums; }
 
 /* Tangible's sign-in layout, with the Camp Kino wordmark. */
 .auth-layout {

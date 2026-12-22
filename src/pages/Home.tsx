@@ -67,7 +67,7 @@ export function Home() {
         <SegmentedControl aria-label="Which films" value={seenOnly ? 'seen' : 'all'}
           onValueChange={value => changeView('films', value === 'seen' ? 'seen' : undefined)}
           variant="outline" size="sm">
-          <SegmentedControl.Item value="all">All subjects</SegmentedControl.Item>
+          <SegmentedControl.Item value="all">All films</SegmentedControl.Item>
           <SegmentedControl.Item value="seen">Films I’ve seen</SegmentedControl.Item>
         </SegmentedControl>
         <Select aria-label="Sort discussions" value={oldest ? 'oldest' : 'newest'}
@@ -89,7 +89,7 @@ export function Home() {
         )}
         {threads.length === 0 ? (
           <div className="empty" role="status">
-            {query ? 'No matching discussions.' : seenOnly ? 'No discussions yet for films you’ve logged. Try All subjects.' : 'No discussions yet. Start the first one.'}
+            {query ? 'No matching discussions.' : seenOnly ? 'No discussions yet for films you’ve logged. Try All films.' : 'No discussions yet. Start the first one.'}
           </div>
         ) : (
           <ul className="home-threads" aria-label="Discussions">

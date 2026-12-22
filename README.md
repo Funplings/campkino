@@ -34,8 +34,7 @@ flowchart LR
 | Front end | React 19, TypeScript, Vite, React Router (hash URLs), TanStack Query, and the [Tangible](https://design.tangible.one/) component library | `src/` |
 | Hosting | Vercel builds `npm run build` on each push to `main` and serves the `dist/` folder | Vercel project |
 | Sign-in | Members sign in with email and password or Google. New accounts confirm their email once. Existing members who used email links can set a password through “Forgot password?” The Google button shows only when Google is on in Supabase. | `src/Gate.tsx` |
-| Invites | New members need a one-time invite link. Owners make as many links as they want. Other members have a limit (3 by default, in `members.invite_limit`). A link stops working after 30 days. The site records who invited whom. | `src/pages/Account.tsx`, `src/invite.ts` |
-| Stats | An owner-only page (menu → Stats) with members, posts, films logged and invite links, by week. The numbers come from the database function `site_stats`. | `src/pages/Stats.tsx` |
+| Invites | New members need a one-time invite link. Administrators issue links on behalf of an active member during the limited rollout. A link stops working after 30 days. The site records who invited whom. | `src/Gate.tsx`, `src/invite.ts` |
 | New replies | Activity, badges and new replies use the same private database position. Seeing a post advances the position through that timestamp, including any older replies. Other devices refresh on focus and every 30 seconds. Old browser visits migrate once where no server position exists. | `src/discussionVisits.ts` |
 | Visitor counts | Vercel Web Analytics. It gets the kind of page only (such as `/film/:id`), never ids, search words or invite codes. It uses no cookies. | `src/Visits.tsx` |
 | Database | Postgres in Supabase. Each table has row-level security rules. | `supabase/migrations/` |
@@ -47,6 +46,19 @@ flowchart LR
 Apply `20261222130000_registration.sql` with the frontend release. Keep email confirmations enabled in Supabase. The default sign-in page offers existing members password recovery and sign-in. New users open a member’s link, verify their email in the same browser, choose a name and then set a password. Google works for existing accounts. Invite-only registration starts with email because Google does not carry the invite code into account creation.
 
 The database checks the link when creating an Auth account and locks it when creating the membership. Joining clears any earlier password. Members with passwords from before this migration need to use **Forgot password?** once. The app confirms password setup from the verified session, and only subsequent password sessions can access member data.
+
+### Issuing invitations
+
+After applying `20261222233000_managed_invites.sql`, run the following as the database administrator. Replace the UUID with the member sharing the links and choose a count from 1 to 20. Use the local origin instead of campkino.com when testing locally.
+
+```sql
+select 'https://campkino.com/#/join/' || code as invite_url, expires_at
+from private.issue_invites('<inviter-uuid>'::uuid, 1);
+```
+
+Each link is private and expires after 30 days. Joining records the inviter on the member and the recipient and redemption time on the link. Previously issued links remain valid until used or expired. The public link generator is disabled for all signed-in accounts, including owners.
+
+### Opening registration
 
 To open registration, run this as the database administrator and reload the sign-in page. Set `open` back to `false` to require links again. This setting controls the form, Auth account creation and membership together.
 
