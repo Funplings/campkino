@@ -1,21 +1,24 @@
-import { Button } from '@tangible/ui';
-import { Link, useParams } from 'react-router-dom';
-import { Columns, MemberLink, NotFound, Panel, ThreadTable, useTitle } from '../components';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { LinkButton, Columns, MemberLink, NotFound, Panel, ThreadTable, useTitle } from '../components';
 import { sawWhen, useStore, useFilmViewings } from '../store';
 
 /** Where you land after logging a film: the conversation to join, or the one to start. */
 export function Talk() {
   const { id = '' } = useParams();
-  const { film, me, myLog, threadsFor } = useStore();
+  const { state } = useLocation();
+  const { data, film, me, myLog, threadsFor } = useStore();
   const f = film(id);
   const { viewers, logCount, isError } = useFilmViewings(id);
   useTitle(f ? `Talk about ${f.title}` : 'Not found');
   if (!f) return <NotFound what="This film" />;
 
-  const mine = myLog(id);
+  // A backdated rewatch can be the newest entry without being the latest viewing.
+  const mine = state?.viewingId
+    ? data.logs.find(log => log.id === state.viewingId && log.filmId === id)
+    : myLog(id);
   const threads = threadsFor(id);
   const people = viewers.filter(v => v.memberId !== me.id);
-  const start = mine?.note ? `#/new?log=${mine.id}` : `#/new?film=${id}`;
+  const start = mine?.note ? `/new?log=${mine.id}` : `/new?film=${id}`;
 
   return (
     <>
@@ -45,7 +48,7 @@ export function Talk() {
         )}
         <Panel
           title={mine?.note ? 'Start a discussion from your notes' : 'Start a discussion'}
-          foot={<Button href={start} label="Start a discussion" theme="primary" variant={threads.length ? 'outline' : 'solid'} />}
+          foot={<LinkButton to={start} label="Start a discussion" theme="primary" variant={threads.length ? 'outline' : 'solid'} />}
         >
           <p className="prose">{mine?.note || `${threads.length ? 'Ask something new' : 'No one has started a discussion yet. Ask the first question'} about ${f.title}.`}</p>
         </Panel>

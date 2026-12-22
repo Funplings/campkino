@@ -1,6 +1,8 @@
 import { Button, DatePicker, Field, Textarea } from '@tangible/ui';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { lengthError } from '../textLimits';
+import { useUnsavedChanges } from '../useUnsavedChanges';
 import { NotFound, Poster, TagsInput, useAct, useDetails, useTitle } from '../components';
 import { FilmStep, FilmStepHeader } from './FilmStep';
 import { ScorePicker } from '../FilmScore';
@@ -32,27 +34,37 @@ function LogForm({ film, editing }: { film: Film; editing?: Log }) {
   const { busy, act } = useAct();
   useDetails([film.id]);
 
-  const [date, setDate] = useState(editing?.date ?? today());
+  const [initialDate] = useState(() => editing?.date ?? today());
+  const [date, setDate] = useState(initialDate);
   const [note, setNote] = useState(editing?.note ?? '');
   const [tags, setTags] = useState(editing?.tags ?? []);
   const [tagText, setTagText] = useState('');
   const [rating, setRating] = useState<number>();
+  const dirty = date !== initialDate || note !== (editing?.note ?? '') || !!tagText.trim()
+    || (rating !== undefined && rating !== (editing?.score ?? 0))
+    || tags.length !== (editing?.tags.length ?? 0) || tags.some((tag, i) => tag !== editing?.tags[i]);
+  const { warning, markSaved } = useUnsavedChanges(dirty, 'Leaving now will discard your unsaved film log changes.');
+  const noteError = lengthError(note, 'note');
   const validFilm = !!film.tmdbId || !!editing;
 
   const save = (e: FormEvent) => {
     e.preventDefault();
-    if (busy || !validFilm) return;
+    if (busy || noteError || !validFilm) return;
     void act(async () => {
-      await saveLog(
-        { id: editing?.id, filmId: film.id, date, note, tags: cleanTags([...tags, tagText]) },
+      const viewingId = await saveLog(
+        { id: editing?.id, filmId: film.id, date, note: note.trim(), tags: cleanTags([...tags, tagText]) },
         rating === undefined && editing ? undefined : rating || null,
       );
-      navigate(editing ? `/film/${film.id}` : `/film/${film.id}/talk`, { replace: true });
+      markSaved();
+      navigate(editing ? `/film/${film.id}?logs=1` : `/film/${film.id}/talk`, {
+        replace: true, state: editing ? undefined : { viewingId },
+      });
     });
   };
 
   return (
     <form className="stack form" onSubmit={save} noValidate>
+      {warning}
       <FilmStepHeader title={editing ? 'Edit film log' : 'Log a film'} busy={busy} />
 
       <div className="log-details">
@@ -68,9 +80,10 @@ function LogForm({ film, editing }: { film: Film; editing?: Log }) {
           </Field>
         </div>
         <div className="stack log-fields">
-          <Field>
+          <Field error={!!noteError}>
             <Field.Label>Notes</Field.Label>
-            <Field.Control><Textarea rows={5} value={note} onChange={(e) => setNote(e.target.value)} /></Field.Control>
+            <Field.Control><Textarea readOnly={busy} rows={5} value={note} onChange={(e) => setNote(e.target.value)} /></Field.Control>
+            {noteError && <Field.Error>{noteError}</Field.Error>}
           </Field>
 
           <Field>

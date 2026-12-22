@@ -1,7 +1,9 @@
 import { Button, Checkbox, Field, Textarea, TextInput } from '@tangible/ui';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Columns, NotFound, Panel, Poster, useAct, useDetails, useTitle } from '../components';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { lengthError } from '../textLimits';
+import { useUnsavedChanges } from '../useUnsavedChanges';
+import { Columns, NotFound, Panel, Poster, ThreadLink, useAct, useDetails, useTitle } from '../components';
 import { FilmStep, FilmStepHeader } from './FilmStep';
 import type { Film } from '../types';
 import { useStore } from '../store';
@@ -28,25 +30,33 @@ function NewThreadForm({ film, note }: { film: Film; note?: string }) {
   const [titleSpoiler, setTitleSpoiler] = useState(false);
   const [body, setBody] = useState(note ?? '');
   const [tried, setTried] = useState(false);
+  const dirty = !!title.trim() || titleSpoiler || body !== (note ?? '');
+  const { warning, markSaved } = useUnsavedChanges(dirty, 'Leaving now will discard your discussion draft.');
   const existing = threadsFor(film.id);
-  const missing = { title: tried && !title.trim(), body: tried && !body.trim() };
+  const titleError = lengthError(title, 'title') ?? (tried && !title.trim() ? 'Enter a title.' : '');
+  const bodyError = lengthError(body, 'body') ?? (tried && !body.trim() ? 'Write something in the body.' : '');
 
   const post = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (busy || !title.trim() || !body.trim()) return;
-    void act(async () => navigate(`/discussion/${await addThread(title, film.id, body, titleSpoiler)}`));
+    if (busy || titleError || bodyError || !title.trim() || !body.trim()) return;
+    void act(async () => {
+      const id = await addThread(title.trim(), film.id, body.trim(), titleSpoiler);
+      markSaved();
+      navigate(`/discussion/${id}`);
+    });
   };
 
   return (
     <Columns
       side={existing.length > 0 && (
         <Panel title="Already being discussed">
-          <ul className="list">{existing.slice(0, 5).map((t) => <li key={t.id}><Link to={`/discussion/${t.id}`}>{t.title}</Link></li>)}</ul>
+          <ul className="list">{existing.slice(0, 5).map((t) => <li key={t.id}><ThreadLink thread={t} /></li>)}</ul>
         </Panel>
       )}
     >
       <form className="stack" onSubmit={post} noValidate>
+        {warning}
         <FilmStepHeader title="Start a discussion" busy={busy} />
         <div className="film-head">
           <Poster film={film} />
@@ -56,18 +66,18 @@ function NewThreadForm({ film, note }: { film: Film; note?: string }) {
           </div>
         </div>
         <div className="stack-sm">
-          <Field error={missing.title}>
+          <Field error={!!titleError}>
             <Field.Label>Title</Field.Label>
-            <Field.Control><TextInput value={title} onChange={(e) => setTitle(e.target.value)} /></Field.Control>
-            {missing.title && <Field.Error>Enter a title.</Field.Error>}
+            <Field.Control><TextInput readOnly={busy} value={title} onChange={(e) => setTitle(e.target.value)} /></Field.Control>
+            {titleError && <Field.Error>{titleError}</Field.Error>}
           </Field>
           <Checkbox label="Title contains spoilers" checked={titleSpoiler} onCheckedChange={setTitleSpoiler} disabled={busy} />
         </div>
-        <Field error={missing.body}>
+        <Field error={!!bodyError}>
           <Field.Label>Body</Field.Label>
-          <Field.Control><Textarea rows={8} value={body} onChange={(e) => setBody(e.target.value)} /></Field.Control>
-          {note && <Field.HelperText>Copied from your private notes</Field.HelperText>}
-          {missing.body && <Field.Error>Write something in the body.</Field.Error>}
+          <Field.Control><Textarea readOnly={busy} rows={8} value={body} onChange={(e) => setBody(e.target.value)} /></Field.Control>
+          {note && <Field.HelperText>Copied from your private notes. Other members will see this text when you post.</Field.HelperText>}
+          {bodyError && <Field.Error>{bodyError}</Field.Error>}
         </Field>
         <div><Button type="submit" theme="primary" label="Post discussion" loading={busy} /></div>
       </form>

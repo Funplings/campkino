@@ -1,6 +1,6 @@
 import { Button, Dropdown, useToast } from '@tangible/ui';
-import { useEffect, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Navigate, Route, Routes, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom';
 import { NotFound } from './components';
 import { Invites, Joined, Profile } from './pages/Account';
 import { colorLabEnabled } from './colors';
@@ -26,9 +26,23 @@ function AccountMenu({ trigger }: { trigger: ReactNode }) {
   const { toast, dismiss } = useToast();
   const navigate = useNavigate();
 
+  // Wait for the router (including any discard dialog) before changing accounts.
+  // The action lives only in this menu and cannot be triggered by a shared URL.
+  const location = useLocation();
+  const pending = useRef<{ token: number; run: () => void } | null>(null);
+  const leave = (run: () => void) => {
+    const token = Date.now();
+    pending.current = { token, run };
+    navigate('/', { state: { accountAction: token } });
+  };
+  useEffect(() => {
+    const action = pending.current;
+    pending.current = null;
+    if (action && location.state?.accountAction === action.token) action.run();
+  }, [location]);
+
   const restore = () => {
     const undo = demo!.reset();
-    navigate('/');
     const id = toast({
       title: 'Sample data restored',
       actions: <Button size="sm" variant="outline" label="Undo" onClick={() => { undo(); dismiss(id); }} />,
@@ -51,13 +65,13 @@ function AccountMenu({ trigger }: { trigger: ReactNode }) {
           <>
             <Dropdown.Header>View the demo as</Dropdown.Header>
             {data.members.map((m) => (
-              <Dropdown.Item key={m.id} onSelect={() => { demo.viewAs(m.id); navigate('/'); }}>{m.name}{m.id === me.id ? ' (now)' : ''}</Dropdown.Item>
+              <Dropdown.Item key={m.id} onSelect={() => leave(() => demo.viewAs(m.id))}>{m.name}{m.id === me.id ? ' (now)' : ''}</Dropdown.Item>
             ))}
             <Dropdown.Separator />
-            <Dropdown.Item onSelect={restore}>Restore sample data</Dropdown.Item>
+            <Dropdown.Item onSelect={() => leave(restore)}>Restore sample data</Dropdown.Item>
           </>
         ) : (
-          <Dropdown.Item onSelect={() => { navigate('/'); void supabase.auth.signOut({ scope: 'local' }); }}>Sign out</Dropdown.Item>
+          <Dropdown.Item onSelect={() => leave(() => void supabase.auth.signOut({ scope: 'local' }))}>Sign out</Dropdown.Item>
         )}
       </Dropdown.Content>
     </Dropdown>
@@ -77,13 +91,12 @@ function Footer() {
 }
 
 export function App() {
-  const { pathname } = useLocation();
   const { me } = useStore();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
   // Reset drafts and menu state only when switching members.
   return (
     <SiteShell key={me.id} account={trigger => <AccountMenu trigger={trigger} />}>
+      <ScrollRestoration />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/discussions" element={<Navigate to="/" replace />} />

@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useWatchlist } from '../useWatchlist';
-import { Button, Icon, IconButton, Rating } from '@tangible/ui';
+import { Icon, IconButton, Rating } from '@tangible/ui';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { NotFound, tagLink, Poster, ThreadTable, useDetails, useTitle } from '../components';
+import { LinkButton, NotFound, tagLink, Poster, ThreadTable, useDetails, useTitle } from '../components';
 import { toDate, useStore } from '../store';
 import { FilmScore } from '../FilmScore';
 import { useState } from 'react';
@@ -77,7 +77,7 @@ export function FilmBoard() {
   const directors = f.director?.split(', ') ?? [];
   const minutes = f.runtime ?? 0;
   const duration = [minutes >= 60 && `${Math.floor(minutes / 60)} hr`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');
-  const start = <Button href={`#/new?film=${id}`} label="Start a discussion" size="sm" variant="outline" leftIconName="edit-solid" />;
+  const start = <LinkButton to={`/new?film=${id}`} label="Start a discussion" size="sm" variant="outline" leftIconName="edit-solid" />;
 
   return (
     <article className="film-board stack">
@@ -103,9 +103,9 @@ export function FilmBoard() {
         <div className="film-actions">
           <IconButton disabled={saving} icon={failed ? 'undo' : saved.has(id) ? 'bookmark-solid' : 'bookmark'} variant="outline" size="sm"
             label={failed ? 'Retry loading watchlist' : saved.has(id) ? 'Remove from watchlist' : 'Add to watchlist'} showTooltip onClick={failed ? retry : () => toggle(id)} />
-          <Button href={mine ? `#/log?edit=${mine.id}` : `#/log?film=${id}`} theme="primary" variant="solid" size="sm"
+          <LinkButton to={mine ? `/log?edit=${mine.id}` : `/log?film=${id}`} theme="primary" variant="solid" size="sm"
             label={mine ? 'Edit log' : 'Log this film'} />
-          {mine && <Button href={`#/log?film=${id}`} variant="outline" size="sm" label="Log again" />}
+          {mine && <LinkButton to={`/log?film=${id}`} variant="outline" size="sm" label="Log again" />}
         </div>
         {details?.synopsis && <p className="film-synopsis">{details.synopsis}</p>}
       </header>
@@ -126,7 +126,7 @@ export function FilmBoard() {
                     <Link to={`/log?edit=${log.id}`} aria-label={`Edit viewing on ${log.date}`}>Edit</Link>
                   </div>
                   {log.note && <p className="prose">{log.note}</p>}
-                  {!!log.tags.length && <div className="row">{log.tags.map(tag => <a key={tag} href={tagLink(tag)}>{tag}</a>)}</div>}
+                  {!!log.tags.length && <div className="row">{log.tags.map(tag => <Link key={tag} to={tagLink(tag)}>{tag}</Link>)}</div>}
                 </div>
               ))}
             </details>

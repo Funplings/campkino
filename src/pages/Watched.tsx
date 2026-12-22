@@ -1,7 +1,8 @@
 import { Button, Checkbox, Chip, SearchInput, Select, useToast } from '@tangible/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { fold, useAllDetails, useAct, useDetails, useTitle } from '../components';
+import { LinkButton, useAllDetails, useAct, useDetails, useTitle } from '../components';
+import { fold } from '../search';
 import { parseCsv } from '../csv';
 import { cleanTags, useStore } from '../store';
 import { posterUrl } from '../tmdb';
@@ -32,7 +33,7 @@ export function Watched() {
     const next = new URLSearchParams(params);
     next.delete('tag');
     for (const tag of values) next.append('tag', tag);
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, preventScrollReset: true });
   };
   const toggle = (tag: string) => {
     setTags(selected.includes(tag) ? selected.filter(t => t !== tag) : [...selected, tag]);
@@ -62,7 +63,7 @@ export function Watched() {
         <Select value={order} aria-label="Sort films" onValueChange={value => {
           const next = new URLSearchParams(params);
           next.set('sort', String(value));
-          setParams(next, { replace: true });
+          setParams(next, { replace: true, preventScrollReset: true });
         }}>
           <Select.Trigger />
           <Select.Content>
@@ -73,7 +74,7 @@ export function Watched() {
         </Select>
         <Button variant="outline" label="Filter by tag" leftIconName="filter-lines"
           aria-expanded={showTags} onClick={() => setShowTags(!showTags)} />
-        <Button href="#/log" leftIconName="plus" label="Log a film" />
+        <LinkButton to="/log" leftIconName="plus" label="Log a film" />
       </div>
       {showTags && (
         <section className="watched-tags stack-sm" aria-label="Filter by tag">

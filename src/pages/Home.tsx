@@ -1,6 +1,9 @@
-import { Button, Pager, SegmentedControl, Select } from '@tangible/ui';
+import { Pager, SegmentedControl, Select } from '@tangible/ui';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { FilmLinks, fold, MemberLink, useDetails, useTitle } from '../components';
+import { LinkButton, FilmLinks, MemberLink, ThreadLink, useDetails, useTitle } from '../components';
+import { newReplies, readVisits } from '../discussionVisits';
+import { searchThreads } from '../search';
 import { ago, dateTime, useStore } from '../store';
 import { usePhone } from '../usePhone';
 import { Shelf } from './FilmShelves';
@@ -8,26 +11,27 @@ import { posterUrl } from '../tmdb';
 import './Home.css';
 
 export function Home() {
-  const { data, nameOf, film, trending } = useStore();
+  const { data, me, nameOf, film, trending } = useStore();
+  const [visits, setVisits] = useState(() => readVisits(me.id));
+  useEffect(() => {
+    const sync = () => setVisits(readVisits(me.id));
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [me.id]);
   const phone = usePhone();
   const [params, setParams] = useSearchParams();
   const query = params.get('q')?.trim() ?? '';
   useTitle(query ? `Discussions about “${query}”` : 'Discussions');
-  const keyword = fold(query);
-  const matches = (text: string) => fold(text).includes(keyword);
   const oldest = params.get('sort') === 'oldest';
   const seenOnly = params.get('films') === 'seen';
   const seen = new Set(data.logs.map(log => log.filmId));
-  const threads = data.threads
-    .filter(t => !seenOnly || t.filmIds.some(id => seen.has(id)))
-    .filter(t => !keyword || matches(t.title) || t.posts.some(post => matches(post.body))
-      || t.filmIds.some(id => matches(film(id)?.title ?? '')))
-    .map(thread => ({
-      thread,
-      latest: thread.posts.reduce((a, b) => a.at > b.at ? a : b),
-    }))
+  const eligible = seenOnly ? data.threads.filter(t => t.filmIds.some(id => seen.has(id))) : data.threads;
+  const threads = searchThreads(eligible, query, id => film(id)?.title ?? '')
     .sort((a, b) => oldest ? a.latest.at - b.latest.at : b.latest.at - a.latest.at);
 
+  const cleared = new URLSearchParams(params);
+  cleared.delete('q');
+  cleared.delete('page');
   const pageSize = Number(params.get('size'));
   const size = [10, 20, 50].includes(pageSize) ? pageSize : 10;
   const pages = Math.ceil(threads.length / size);
@@ -40,14 +44,13 @@ export function Home() {
     if (value) next.set(key, value);
     else next.delete(key);
     next.delete('page');
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, preventScrollReset: true });
   };
   const changePage = (next: number, count = size) => {
     const query = new URLSearchParams(params);
     query.set('page', String(next));
     query.set('size', String(count));
     setParams(query);
-    window.scrollTo(0, 0);
   };
 
   return (
@@ -55,13 +58,13 @@ export function Home() {
       <div className="title-row home-heading">
         <h1 className="h1 browse-title">Discussions</h1>
         <div className="home-actions">
-          <Button href="#/log" label="Log a film" variant="outline" leftIconName="plus" />
-          <Button href="#/new" label="New discussion" leftIconName="edit-solid" />
+          <LinkButton to="/log" label="Log a film" variant="outline" leftIconName="plus" />
+          <LinkButton to="/new" label="New discussion" leftIconName="edit-solid" />
         </div>
       </div>
       {query && <div className="title-row home-results">
-        <span>Discussion results for “{query}”</span>
-        <Link to="/">Clear search</Link>
+        <span role="status">{threads.length} {threads.length === 1 ? 'discussion' : 'discussions'} for “{query}”</span>
+        <Link to={{ pathname: '/', search: cleared.toString() }}>Clear search</Link>
       </div>}
       <div className="title-row home-filters">
         <SegmentedControl className="discussion-filter" aria-label="Which films" value={seenOnly ? 'seen' : 'all'}
@@ -92,9 +95,11 @@ export function Home() {
         </div>
       ) : (
         <ul className="home-threads" aria-label="Discussions">
-          {visible.map(({ thread, latest }) => {
+          {visible.map(({ thread, latest, matchingReply }) => {
             const movie = film(thread.filmIds[0]);
             const replies = thread.posts.length - 1;
+            const fresh = newReplies(thread, me.id, visits.get(thread.id));
+            const timestamp = <time dateTime={new Date(latest.at).toISOString()} title={dateTime(latest.at)}>{ago(latest.at, phone && replies > 0)}</time>;
             return (
               <li key={thread.id}>
                 <div className="home-poster" aria-hidden="true">
@@ -107,18 +112,34 @@ export function Home() {
                   )}
                 </div>
                 <div className="home-summary">
-                  <Link className="home-topic" to={`/discussion/${thread.id}`}>
-                    {thread.titleSpoiler ? 'Title hidden (spoilers)' : thread.title}
-                  </Link>
+                  <ThreadLink className="home-topic" thread={thread} />
                   <div className="meta home-byline">
                     <span><FilmLinks ids={thread.filmIds} /></span>
                     <span>By <MemberLink id={thread.posts[0].authorId} /></span>
+                    {matchingReply && (
+                      <Link className="home-match" to={`/discussion/${thread.id}?reply=${encodeURIComponent(matchingReply.id)}`}>
+                        Jump to matching reply
+                      </Link>
+                    )}
                   </div>
                 </div>
-                <span className="meta">{replies ? `${replies} ${replies === 1 ? 'reply' : 'replies'}` : <strong>Reply first</strong>}</span>
+                <div className="meta home-count">
+                  {replies ? `${replies} ${replies === 1 ? 'reply' : 'replies'}` : <strong>Reply first</strong>}
+                  {fresh.length > 0 && (
+                    <Link to={`/discussion/${thread.id}?reply=${encodeURIComponent(fresh[0].id)}`}
+                      title="Jump to the first reply since you last opened this discussion">
+                      {fresh.length} new<span className="tui-visually-hidden"> {fresh.length === 1 ? 'reply' : 'replies'} since your last visit</span>
+                    </Link>
+                  )}
+                </div>
                 <div className="meta home-latest">
-                  {replies > 0 && <span>{nameOf(latest.authorId)} replied</span>}
-                  <time dateTime={new Date(latest.at).toISOString()} title={dateTime(latest.at)}>{ago(latest.at)}</time>
+                  {replies > 0 ? (
+                    <Link to={`/discussion/${thread.id}?reply=${encodeURIComponent(latest.id)}`}
+                      title="Jump to latest reply">
+                      <span className="tui-visually-hidden">Jump to latest reply. </span>
+                      <span>{nameOf(latest.authorId)} replied</span> {timestamp}
+                    </Link>
+                  ) : timestamp}
                 </div>
               </li>
             );

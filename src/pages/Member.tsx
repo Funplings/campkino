@@ -1,6 +1,6 @@
-import { Avatar, Button, Rating } from '@tangible/ui';
+import { Avatar, Rating } from '@tangible/ui';
 import { Link, useParams } from 'react-router-dom';
-import { NotFound, ThreadTable, useDetails, useTitle } from '../components';
+import { LinkButton, NotFound, ThreadTable, useDetails, useTitle } from '../components';
 import { toDate, useStore, useViewings } from '../store';
 import { posterUrl } from '../tmdb';
 import { Watchlist } from './FilmShelves';
@@ -34,7 +34,7 @@ export function MemberPage() {
       <header className="member-head">
         <Avatar name={m.name} size="lg" decorative />
         <h1 className="h1">{m.name}</h1>
-        {self && <Button href="#/profile" label="Edit profile" variant="outline" />}
+        {self && <LinkButton to="/profile" label="Edit profile" variant="outline" />}
       </header>
       {m.bio && <p className="prose">{m.bio}</p>}
       <div className={self ? 'profile-layout with-watchlist' : 'profile-layout'}>

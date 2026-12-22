@@ -29,6 +29,10 @@ export default function SiteShell({ account, children }: Props) {
   const [term, setTerm] = useState('');
   const keyword = new URLSearchParams(search).get('q') ?? '';
   useEffect(() => { setTerm(keyword); }, [keyword, pathname]);
+  const changeSearch = (next: boolean) => {
+    setOpen(next);
+    setQuery(next ? keyword : '');
+  };
 
   return (
     <div className="site-shell">
@@ -50,7 +54,7 @@ export default function SiteShell({ account, children }: Props) {
           {isPhone ? (
             <IconButton data-site-search icon="search" label="Search discussions" aria-haspopup="dialog"
               aria-current={searching ? 'page' : undefined} size="md" variant="ghost" theme="neutral"
-              onClick={() => setOpen(true)} />
+              onClick={() => changeSearch(true)} />
           ) : <Link to="/films" className="site-shell__films"><Icon name="film" size="md" aria-hidden />Films</Link>}
           {account(
             <Button variant="ghost" className="site-shell__account" aria-label={`Your account, ${me.name}`}>
@@ -60,7 +64,7 @@ export default function SiteShell({ account, children }: Props) {
         </div>
       </header>
       <main ref={main} className="site-shell__content" tabIndex={-1}>{children}</main>
-      <CommandPalette open={open} onOpenChange={next => { setOpen(next); if (!next) setQuery(''); }}
+      <CommandPalette open={open} onOpenChange={changeSearch}
         onSelect={() => navigate('/search?q=' + encodeURIComponent(q))} shortcut="mod+k" inputValue={query} onInputChange={setQuery}
         labels={{ title: 'Search discussions', placeholder: 'Search discussions…' }}
         restoreFocusTo={() => document.querySelector<HTMLElement>('[data-site-search]')}>

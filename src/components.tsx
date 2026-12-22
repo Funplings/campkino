@@ -1,6 +1,7 @@
-import { Avatar, Button, Card, Chip, Combobox, DataTable, Icon, Pager, TextInput, useToast, type DataTableProps } from '@tangible/ui';
+import { Avatar, Button, Card, Chip, Combobox, DataTable, Icon, Pager, TextInput, useToast, type ButtonProps, type DataTableProps } from '@tangible/ui';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useHref, useLinkClickHandler } from 'react-router-dom';
+import { fold } from './search';
 import { usePhone } from './usePhone';
 import { NAME } from './name';
 import { ago, cleanTags, dateTime, sameFilm, useStore } from './store';
@@ -22,6 +23,11 @@ export function useAct(failure = 'This was not saved. Try again.') {
     setBusy(false);
   };
   return { busy, act };
+}
+
+/** Internal anchors must go through the router for Back to trigger draft protection. */
+export function LinkButton({ to, ...props }: { to: string } & Pick<ButtonProps, 'label' | 'leftIconName' | 'variant' | 'size' | 'theme'>) {
+  return <Button {...props} href={useHref(to)} onClick={useLinkClickHandler(to)} />;
 }
 
 export function Columns({ children, side }: { children: ReactNode; side: ReactNode }) {
@@ -57,6 +63,15 @@ export function MemberLink({ id, avatar = false }: { id: string; avatar?: boolea
 export function FilmLinks({ ids }: { ids: string[] }) {
   const { filmName } = useStore();
   return <>{ids.map((id, i) => <span key={id}>{i > 0 && ' + '}<Link to={`/film/${id}`}>{filmName(id)}</Link></span>)}</>;
+}
+
+/** Keep marked titles out of every list, including link text for screen readers. */
+export function ThreadLink({ thread, className }: { thread: Thread; className?: string }) {
+  return (
+    <Link to={`/discussion/${thread.id}`} className={className}>
+      {thread.titleSpoiler ? 'Title hidden (spoilers)' : thread.title}
+    </Link>
+  );
 }
 
 const MAX_POSTERS = 3;
@@ -103,7 +118,7 @@ export function ThreadTable({ threads, label, films = true, paginate = false, em
           )}
           <div className="thread-cell__text">
             {films && !phone && <div className="thread-films"><FilmLinks ids={t.filmIds} /></div>}
-            <Link to={`/discussion/${t.id}`} className="thread-title">{t.title}</Link>
+            <ThreadLink thread={t} className="thread-title" />
             <div className="meta thread-author">
               <MemberLink id={t.posts[0].authorId} avatar />
               {phone && !films ? <ThreadDate at={t.posts[0].at} /> : <span className="thread-date">{dateTime(t.posts[0].at)}</span>}
@@ -146,9 +161,6 @@ export function ThreadTable({ threads, label, films = true, paginate = false, em
     </>
   );
 }
-
-/** Case- and accent-insensitive, so "cleo" finds "Cléo". */
-export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 const TMDB = 'tmdb:';
 
@@ -271,7 +283,7 @@ export function TagsInput({ tags, onTags, text, onText, ...aria }: PickerAria & 
 }
 
 /** Opens the films that you gave this tag. */
-export const tagLink = (tag: string) => `#/watched?tag=${encodeURIComponent(tag)}`;
+export const tagLink = (tag: string) => `/watched?tag=${encodeURIComponent(tag)}`;
 
 /** Films that we asked about and got no answer for yet. */
 const asked = new Set<string>();
@@ -322,7 +334,7 @@ export function NotFound({ what }: { what: string }) {
   return (
     <div className="stack">
       <h1 className="h1">{what} was not found</h1>
-      <div><Button href="#/" label="Back to discussions" variant="outline" /></div>
+      <div><LinkButton to="/" label="Back to discussions" variant="outline" /></div>
     </div>
   );
 }
