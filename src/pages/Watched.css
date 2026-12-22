@@ -2,7 +2,7 @@
 .watched-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .watched-toolbar .tui-select__trigger-wrap { width: 205px; }
 .watched-toolbar a { margin-left: auto; }
-.watched-tags { padding: 14px; background: var(--tui-color-bg-muted); border-radius: 8px; }
+.watched-tags { padding: 14px; background: var(--tui-color-bg-muted); border-radius: var(--tui-radius-lg); }
 .watched-tags .row { max-height: 180px; overflow-y: auto; }
 .watched-summary { align-items: center; font-size: 14px; }
 .watched-import { align-self: flex-end; margin-top: 10px; width: min(100%, 540px); overflow-wrap: anywhere; }
@@ -13,5 +13,5 @@
 }
 .watched-import > div:first-child { text-align: right; }
 .watched-import summary { cursor: pointer; padding-block: 8px; }
-.watched-import fieldset, .watched-import details > div { padding: 14px; background: var(--tui-color-bg-muted); border: 0; border-radius: 8px; margin-block: 8px; min-width: 0; }
+.watched-import fieldset, .watched-import details > div { padding: 14px; background: var(--tui-color-bg-muted); border: 0; border-radius: var(--tui-radius-lg); margin-block: 8px; min-width: 0; }
 .watched-import legend { font-weight: 700; }

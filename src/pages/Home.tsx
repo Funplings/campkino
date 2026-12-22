@@ -65,7 +65,7 @@ export function Home() {
         <Link to={{ pathname: '/', search: cleared.toString() }}>Clear search</Link>
       </div>}
       <div className="title-row home-filters">
-        <SegmentedControl className="discussion-filter" aria-label="Which films" value={seenOnly ? 'seen' : 'all'}
+        <SegmentedControl aria-label="Which films" value={seenOnly ? 'seen' : 'all'}
           onValueChange={value => changeView('films', value === 'seen' ? 'seen' : undefined)}
           variant="outline" size="sm">
           <SegmentedControl.Item value="all">All subjects</SegmentedControl.Item>

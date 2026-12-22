@@ -19,7 +19,7 @@
   place-items: center;
   aspect-ratio: 2/3;
   background: var(--tui-color-bg-muted);
-  border-radius: 8px;
+  border-radius: var(--tui-radius-md);
   margin-bottom: 8px;
   overflow: hidden;
 }

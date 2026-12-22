@@ -164,7 +164,7 @@
   .site-nav-bar a .tui-icon {
     box-sizing: content-box;
     padding: 4px 16px;
-    border-radius: 20px;
+    border-radius: var(--tui-radius-lg);
   }
   .site-nav-bar a[aria-current='page'] .tui-icon {
     background: color-mix(in srgb, var(--tui-theme-primary-base) 15%, transparent);
@@ -189,7 +189,7 @@
   min-width: 18px;
   height: 18px;
   padding-inline: 4px;
-  border-radius: 10px;
+  border-radius: var(--tui-radius-md);
   background: var(--tui-theme-primary-base);
   color: var(--tui-theme-primary-on-base);
   font: 700 11px/1 var(--font-body);
