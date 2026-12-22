@@ -42,7 +42,7 @@
   white-space: pre-wrap;
   background: color-mix(in srgb, currentColor 6%, transparent);
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--tui-radius-md);
   font-size: .9em;
 }
 .editor-surface .ProseMirror {
@@ -52,7 +52,7 @@
   border: 1px solid var(--tui-color-border-control);
   background: var(--tui-color-bg);
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--tui-radius-lg);
   font-size: 16px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -77,7 +77,7 @@
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
   padding: 16px;
-  border-radius: 14px;
+  border-radius: var(--tui-radius-lg);
   box-shadow: 0 6px 24px rgb(0 0 0 / 12%);
 }
 .editor-link { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -89,11 +89,10 @@
   color: var(--tui-color-fg);
   background: var(--tui-color-bg);
   border: 1px solid var(--tui-color-border-control);
-  border-radius: 6px;
+  border-radius: var(--tui-radius-md);
 }
 .editor-link input:focus { outline: 1px solid var(--tui-theme-primary-strong); }
 .link-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; }
-.link-actions button { border-radius: 999px; }
 .link-actions button:nth-last-child(3) { margin-inline-end: auto; }
 @media (max-width: 480px) {
   .editor-link { grid-template-columns: minmax(0, 1fr); }

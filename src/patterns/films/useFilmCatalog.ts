@@ -30,18 +30,14 @@ export function useFilmCatalog(
   }, score === undefined);
   const index = useMemo(() => {
     const byId = new Map<number, ListedFilm>();
-    const typed = new Map<string, ListedFilm>();
-    for (const film of films) {
-      if (film.tmdbId) byId.set(film.tmdbId, film);
-      else typed.set(`${film.year}:${film.title.toLowerCase()}`, film);
-    }
-    return { byId, typed };
+    for (const film of films) if (film.tmdbId) byId.set(film.tmdbId, film);
+    return byId;
   }, [films]);
 
   const local = filterFilms(films, query, values, hasSeen);
   const matches: ListedFilm[] = [];
   for (const t of remote.films) {
-    const known = index.byId.get(t.tmdbId) ?? index.typed.get(`${t.year}:${t.title.toLowerCase()}`);
+    const known = index.get(t.tmdbId);
     if (known && unseen && hasSeen?.(known)) continue;
     matches.push(known ?? {
       id: `tmdb:${t.tmdbId}`, tmdbId: t.tmdbId, title: t.title, year: t.year, people: [],

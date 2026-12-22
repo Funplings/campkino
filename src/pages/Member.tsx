@@ -55,7 +55,7 @@ export function MemberPage() {
                 <div key={v.id}>
                   <ProfileFilm id={v.filmId} />
                   <div className="profile-caption">
-                    <time dateTime={v.date}>{toDate(v.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
+                    {v.date ? <time dateTime={v.date}>{toDate(v.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time> : <span>Date unknown</span>}
                     {v.score != null && <Rating readOnly max={10} value={v.score} size="sm" gap="0" theme="primary" />}
                   </div>
                 </div>

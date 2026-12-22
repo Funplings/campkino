@@ -6,7 +6,7 @@ import type { CatalogOptions, CatalogPage, CatalogRequest } from '../supabase/fu
 
 export type TmdbFilm = Pick<Film, 'title' | 'year'> & { tmdbId: number };
 
-type Ask = { catalog: CatalogRequest } | { catalogOptions: true } | { overview: number } | { tmdbId: number } | { filmId: string } | { title: string; year: number };
+type Ask = { importMatches: { title: string; year: number }[] } | { catalog: CatalogRequest } | { catalogOptions: true } | { overview: number } | { tmdbId: number } | { filmId: string } | { title: string; year: number };
 
 /** The film service: supabase/functions/films. In the demo: demo-plugin.ts. */
 export async function filmService<T>(body: Ask, signal?: AbortSignal): Promise<NonNullable<T>> {

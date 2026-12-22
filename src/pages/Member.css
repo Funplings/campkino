@@ -10,7 +10,7 @@
   place-items: center;
   aspect-ratio: 2/3;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: var(--tui-radius-md);
   background: var(--tui-color-bg-muted);
   color: inherit;
   text-align: center;

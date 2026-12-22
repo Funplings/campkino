@@ -33,7 +33,7 @@
 /* Stretch the title link over the row, keeping member and film links above it. */
 .home-topic::after { content: ''; position: absolute; inset: 0; }
 .home-topic:hover, .home-byline a:hover { text-decoration: underline; }
-.home-byline { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 5px; }
+.home-byline { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 14px; margin-top: 5px; }
 .home-byline a { position: relative; text-decoration: none; }
 .home-byline .home-match { color: var(--tui-theme-primary-strong); font-weight: 700; }
 .home-byline > span:first-child, .home-latest span { color: var(--tui-color-fg); }
@@ -56,7 +56,6 @@
   .home-summary { grid-column: 2 / -1; }
   .home-threads li > .meta { text-align: left; }
   .home-latest time { display: inline; }
-  .home-filters + :is(.home-threads, .empty) { margin-top: 12px; }
   .home-topic { font: 700 16px/1.4 var(--font-body); }
   .home-threads .meta { font-size: 12px; }
 }
@@ -65,7 +64,7 @@
 .home-page .discussion-pager { margin-bottom: 12px; }
 .home-filters > :last-child { width: auto; }
 @media (max-width: 767px) {
-  .home-filters { gap: 6px; margin-block: 12px 0; }
+  .home-filters { gap: 6px; margin-block: 12px 6px; }
   .home-page .home-filters .tui-segmented { width: auto; }
   .home-page .home-filters .tui-segmented__item { flex: none; padding-inline: 8px; }
   .home-page .discussion-pager { margin-bottom: 0; }
@@ -78,3 +77,4 @@
   .home-page .tui-pager__info { font-size: 12px; }
   .home-page .tui-pager__page-size-label select { width: 109px; min-width: 0; padding-inline: 5px 25px; font-size: 14px; }
 }
+.home-page .home-filters { flex-wrap: wrap; row-gap: 10px; }

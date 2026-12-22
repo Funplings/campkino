@@ -3,7 +3,7 @@ import test from 'node:test';
 import { searchThreads } from '../src/search.ts';
 
 const thread = {
-  filmIds: ['one'], title: 'City lights', titleSpoiler: true,
+  filmId: 'one', title: 'City lights', titleSpoiler: true,
   posts: [
     { id: 'a', at: 1, body: 'Where was this filmed?' },
     { id: 'b', at: 2, body: 'Paris, near the café' },

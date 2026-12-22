@@ -1,5 +1,14 @@
 /* Layout only. Colors, type sizes and controls come from @tangible/ui tokens. */
 body.tui-interface {
+  --tui-radius-sm: 3px;
+  --tui-radius-md: 4px;
+  --tui-radius-lg: 6px;
+  --tui-radius-xl: 8px;
+  --tui-segmented-radius: var(--tui-radius-lg);
+  --tui-segmented-item-radius: var(--tui-radius-md);
+  --tui-tabs-list-radius: var(--tui-radius-lg);
+  --tui-tabs-tab-radius: var(--tui-radius-md);
+  --tui-search-input-button-radius: var(--tui-radius-md);
   --text: 12px;
   --text-small: 11px;
   --tui-typography-size-sm: var(--text);
@@ -47,18 +56,12 @@ a { color: var(--tui-theme-primary-strong); text-underline-offset: 0.2em; }
 .list > li { padding-block: var(--tui-spacing-sm); border-top: 1px solid var(--tui-color-divider); }
 .list > li:first-child { border-top: 0; padding-top: 0; }
 .list > li:last-child { padding-bottom: 0; }
-.invite-link { display: grid; grid-template-columns: 1fr auto auto; gap: var(--tui-spacing-sm); align-items: center; }
-.invite-link__url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-small); }
-@container page (max-width: 570px) { .invite-link { grid-template-columns: 1fr auto; } .invite-link__url { grid-column: 1 / -1; } }
-.tree { margin: 0; padding-left: var(--tui-spacing-lg); list-style: none; border-left: 1px solid var(--tui-color-divider); }
-.tree--top { padding-left: 0; border-left: 0; }
-.tree li { padding-block: 2px; }
 .empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--tui-spacing-sm); color: var(--tui-color-fg-secondary); }
 
 .film-head { display: flex; gap: var(--tui-spacing-lg); align-items: flex-start; }
 .poster { width: 120px; height: 180px; flex: none; object-fit: cover; border-radius: 4px; background: var(--tui-color-bg-muted); }
 /* Cards */
-.site-shell__content { --tui-card-radius: 12px; --tui-card-bg: var(--tui-color-bg-elevated); --tui-card-border: var(--tui-color-divider); }
+.site-shell__content { --tui-card-radius: var(--tui-radius-lg); --tui-card-bg: var(--tui-color-bg-elevated); --tui-card-border: var(--tui-color-divider); }
 
 .footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tui-spacing-xs) var(--tui-spacing-sm); padding-block: var(--tui-spacing-md); border-top: 1px solid var(--tui-color-border); }
 .footer img { display: block; }
@@ -76,6 +79,11 @@ a { color: var(--tui-theme-primary-strong); text-underline-offset: 0.2em; }
 .thread-cell__mobile { display: none; }
 .thread-author { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tui-spacing-xs); --tui-avatar-size: 24px; }
 .thread-author .member-link { min-width: 0; overflow-wrap: anywhere; }
+.category-casual {
+  --tui-chip-bg: #ffdb64;
+  --tui-chip-border: var(--tui-chip-bg);
+  --tui-chip-fg: #382900;
+}
 .thread-replies .tui-chip__text { display: inline-flex; align-items: center; gap: 4px; line-height: 1; }
 @media (min-width: 768px) {
   .thread-cell { gap: var(--tui-spacing-md); }
@@ -99,7 +107,7 @@ a { color: var(--tui-theme-primary-strong); text-underline-offset: 0.2em; }
 .thread .member-link { color: var(--tui-color-fg); font-weight: 600; text-decoration: none; }
 .thread .member-link:hover { text-decoration: underline; }
 .post__head { min-height: var(--face); display: flex; flex-wrap: wrap; align-items: center; gap: var(--tui-spacing-xs); }
-.post--new { border-radius: 8px; background: var(--tui-color-bg-muted); box-shadow: 0 0 0 8px var(--tui-color-bg-muted); }
+.post--new { border-radius: var(--tui-radius-md); background: var(--tui-color-bg-muted); box-shadow: 0 0 0 8px var(--tui-color-bg-muted); }
 .reply__button { padding-inline: 0; font-weight: 600; text-decoration: none; }
 .op { text-decoration: none; letter-spacing: 0.04em; }
 .reply, .composer { --face: 32px; position: relative; display: grid; grid-template-columns: var(--face) minmax(0, 1fr); gap: var(--tui-spacing-sm); align-items: start; }
@@ -147,15 +155,6 @@ a { color: var(--tui-theme-primary-strong); text-underline-offset: 0.2em; }
 .lab__shade { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 84px; font-size: var(--tui-typography-size-xs); color: var(--tui-color-fg-secondary); }
 @container page (max-width: 760px) { .lab { grid-template-columns: minmax(0, 1fr); } }
 form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
-
-/* Trending films on Home. */
-
-/* Stats: one number per tile. Text inks only. */
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--tui-spacing-sm); margin: 0; padding: 0; list-style: none; }
-.tile { display: flex; flex-direction: column; gap: 2px; padding: var(--tui-spacing-md); border: 1px solid var(--tui-color-divider); border-radius: 8px; }
-.tile__label { font-size: var(--text-small); color: var(--tui-color-fg-secondary); }
-.tile__value { font-size: var(--tui-typography-size-xl); line-height: 1.2; font-variant-numeric: tabular-nums; }
-.stats-table { --tui-table-font-size: var(--text); font-variant-numeric: tabular-nums; }
 
 /* Tangible's sign-in layout, with the Camp Kino wordmark. */
 .auth-layout {
@@ -304,8 +303,6 @@ form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
 .discussion-pager {
   scroll-margin-top: 72px;
 }
-
-.discussion-filter { --tui-segmented-radius: 6px; --tui-segmented-item-radius: 4px; }
 
 .modal-title { font: 600 16px/1.4 var(--font-heading); margin: 0; }
 .favorite-search { width: 100%; }

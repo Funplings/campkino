@@ -18,7 +18,7 @@ export function searchThreads(threads: Thread[], query: string, filmTitle: (id: 
       }
     }
     if (keyword && !matchingReply && !matches(thread.title) && !matches(opener.body)
-      && !thread.filmIds.some(id => matches(filmTitle(id)))) return [];
+      && !matches(thread.person?.name ?? filmTitle(thread.filmId!))) return [];
     return [{ thread, matchingReply, latest }];
   });
 }

@@ -20,6 +20,8 @@ export function demoPlugin(token: string): Plugin {
           let text = '';
           for await (const part of req) text += part;
           const ask = JSON.parse(text);
+          if (Array.isArray(ask.importMatches) && ask.importMatches.length <= 12)
+            return send(200, await Promise.all(ask.importMatches.map((q: { title: string; year: number }) => tmdb.candidates(q.title, q.year))));
           if (ask.catalogOptions === true) return send(200, await tmdb.catalogOptions());
           if (validCatalog(ask.catalog)) return send(200, await tmdb.catalog(ask.catalog));
           if (Number.isInteger(ask.overview) && ask.overview > 0) return send(200, await tmdb.overview(ask.overview));

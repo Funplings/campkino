@@ -2,7 +2,7 @@
 
 Camp Kino is a small forum for film fans. Conversation comes first: members start discussions about films, reply to each other, and keep a private diary of the films that they saw. Members can give each viewing a score from 1 to 10. Only their latest rated viewing counts toward the film’s average.
 
-The site is for invited friends only. Each discussion belongs to one film.
+The site is for invited friends only. Each discussion belongs to one film or one person. Each subject has All, Serious and Casual tabs. The category is fixed when a discussion is posted. Existing discussions start in Casual.
 
 ## Architecture
 
@@ -34,32 +34,64 @@ flowchart LR
 | Front end | React 19, TypeScript, Vite, React Router (hash URLs), TanStack Query, and the [Tangible](https://design.tangible.one/) component library | `src/` |
 | Hosting | Vercel builds `npm run build` on each push to `main` and serves the `dist/` folder | Vercel project |
 | Sign-in | Members sign in with email and password or Google. New accounts confirm their email once. Existing members who used email links can set a password through “Forgot password?” The Google button shows only when Google is on in Supabase. | `src/Gate.tsx` |
-| Invites | A person joins with a one-time invite link, or with an email address that an owner added. Owners make as many links as they want. Other members have a limit (3 by default, in `members.invite_limit`). A link stops working after 30 days. The site records who invited whom. | `src/pages/Account.tsx`, `src/invite.ts` |
-| Stats | An owner-only page (menu → Stats) with members, posts, films logged and invite links, by week. The numbers come from the database function `site_stats`. | `src/pages/Stats.tsx` |
-| New replies | This browser remembers up to 100 opened discussions per member in local storage. Each entry contains a thread ID and the latest post timestamp when opened. Clearing site data resets the markers. | `src/discussionVisits.ts` |
+| Invites | New members need a one-time invite link. Administrators issue links on behalf of an active member during the limited rollout. A link stops working after 30 days. The site records who invited whom. | `src/Gate.tsx`, `src/invite.ts` |
+| New replies | Activity, badges and new replies use the same private database position. Seeing a post advances the position through that timestamp, including any older replies. Other devices refresh on focus and every 30 seconds. Old browser visits migrate once where no server position exists. | `src/discussionVisits.ts` |
 | Visitor counts | Vercel Web Analytics. It gets the kind of page only (such as `/film/:id`), never ids, search words or invite codes. It uses no cookies. | `src/Visits.tsx` |
 | Database | Postgres in Supabase. Each table has row-level security rules. | `supabase/migrations/` |
 | Film service | A Supabase Edge Function. It browses and searches TMDB in pages, saving a film when a member opens or selects it. It keeps the TMDB token out of the browser, and only members can use it. | `supabase/functions/films/` |
-| Film data | [TMDB](https://www.themoviedb.org/) supplies titles, years, directors and posters. The site keeps TMDB data for a maximum of 6 months, as TMDB's terms require. | |
+| Film data | [TMDB](https://www.themoviedb.org/) supplies titles, years, directors and posters. The nightly job clears optional details, credits and portraits older than five months. Film titles, years, names and IDs remain so discussions and logs keep their subjects. Opening a film fetches missing details. Only a successful copy advances `tmdb_at`. Attempts update `tmdb_checked_at`. | |
+
+### Registration
+
+Apply `20261222130000_registration.sql` with the frontend release. Keep email confirmations enabled in Supabase. The default sign-in page offers existing members password recovery and sign-in. New users open a member’s link, verify their email in the same browser, choose a name and then set a password. Google works for existing accounts. Invite-only registration starts with email because Google does not carry the invite code into account creation.
+
+The database checks the link when creating an Auth account and locks it when creating the membership. Joining clears any earlier password. Members with passwords from before this migration need to use **Forgot password?** once. The app confirms password setup from the verified session, and only subsequent password sessions can access member data.
+
+### Issuing invitations
+
+After applying `20261222233000_managed_invites.sql`, run the following as the database administrator. Replace the UUID with the member sharing the links and choose a count from 1 to 20. Use the local origin instead of campkino.com when testing locally.
+
+```sql
+select 'https://campkino.com/#/join/' || code as invite_url, expires_at
+from private.issue_invites('<inviter-uuid>'::uuid, 1);
+```
+
+Each link is private and expires after 30 days. Joining records the inviter on the member and the recipient and redemption time on the link. Previously issued links remain valid until used or expired. The public link generator is disabled for all signed-in accounts, including owners.
+
+### Opening registration
+
+To open registration, run this as the database administrator and reload the sign-in page. Set `open` back to `false` to require links again. This setting controls the form, Auth account creation and membership together.
+
+```sql
+update private.registration set open = true;
+```
+
+A fresh installation without members needs an initial owner. Open registration during controlled setup, join with the intended account, grant that member ownership in SQL, then close registration. Local sample data already includes an owner.
 
 ### How a request works
 
 1. The browser loads the static app from Vercel.
 2. The app signs the member in with Supabase Auth and gets a token.
 3. The app reads and writes tables directly with the Supabase client. Postgres checks each row against the rules for that member.
-4. Steps that change more than one table, such as starting a discussion, are database functions (`start_thread`, `save_viewing`, `import_viewings`). Each one runs as the member, so the same rules apply. `start_thread` is the exception: it is the only way to make a discussion, so that a discussion always has its film and its opening post. It checks membership itself.
+4. Database functions coordinate changes to multiple tables. `save_viewing` runs as the caller. `start_thread`, `import_viewings` and `undo_import` check membership themselves and perform each operation in one transaction.
 5. Films combines TMDB Discover and title search with the local catalogue. The app caches result pages for ten minutes. Browsing does not add rows to `films`. The grid uses Camp Kino member scores only. TMDB limits each query to 500 pages, so use filters or search to reach more titles.
 
 ## Data
 
 | Table | What it holds | Who can read it |
 |---|---|---|
-| `invites` | Email addresses that can join, and the owner who added each one | Owners |
+| `invites` | Historical email invitations, retained for reference only | Owners |
 | `invite_links` | One-time invite links: who made each one, and who used it | The member who made it |
 | `members` | Name, short bio, who invited them, and their invite limit | Members |
-| `films` | Title, year, director, poster, TMDB id | Members |
-| `threads` | Discussion titles | Members |
-| `thread_films` | The film of each discussion (exactly one) | Members |
+| `films` | Title, year, poster, genre IDs, country and language codes, TMDB ID unique within kind | Members |
+| `film_catalog` | Movie-only view with genre names, featured cast and crew | Members |
+| `people`, `film_credits` | People by TMDB ID and their ordered roles for each film | Members |
+| `genres` | Names for TMDB genre IDs | Members |
+| `imports` | Letterboxd file kind, time, row count, additions and undo time | Importing member |
+| `import_details` | Original Letterboxd URL and log date for each imported viewing | Importing member |
+| `import_candidates` | TMDB IDs, titles and years verified by the film service | Film service and import function |
+| `threads` | Title, film or person, category and required opening post | Members |
+| `thread_reads` | Latest post timestamp read in each discussion | Reading member |
 | `posts` | Text, author, time, and the post that it replies to | Members |
 | `viewings` | Who saw which film, when, and an optional 1–10 score for that viewing | Members |
 | `private_notes` | The note and tags for one viewing | Only the author |
@@ -67,6 +99,28 @@ flowchart LR
 | `film_ratings` | Read-only view of each member’s latest rated viewing per film, ordered by date seen, creation time, then ID | Members |
 
 Private notes have their own table because other members can see that you saw a film, but only you can read your notes and tags.
+
+The database lowercases tags, collapses whitespace, removes empty tags and keeps the first occurrence of each tag. These rules apply to direct API writes and imports as well as the editor.
+
+The optional post fields `edited_at`, `deleted_at` and `body_format` are reserved for future use. Private tables reserve space for member preferences and additional roles. Only `members.owner` grants moderation privileges. The read-only `member_favorites` view returns ordered picks from the four profile slots.
+
+### Letterboxd imports
+
+From Watched, choose `diary.csv`, `reviews.csv` or `watched.csv`. Import the diary before the watched list to avoid adding undated entries for films already in the diary. A watched list records which films a member has seen. Only a real `Watched Date` supplies a viewing date. Undated films sort last in both watch-date orders. The preview warns about matched viewing dates later than the local calendar day. Importing keeps those dates. The original `Date` stays private alongside the Letterboxd URI. Ratings in the CSV are ignored.
+
+The film service searches TMDB by title and year in small batches. It receives no notes, tags or Letterboxd URLs. Exact matches use the TMDB ID. For multiple matches the preview links to Letterboxd and TMDB so the member can choose. Ambiguous entries default to skipped. Unmatched entries cannot create a film. A retained viewing with the same Letterboxd URI and year lets that member reuse the selection.
+
+Confirming the preview saves one batch. The database uses the verified catalog title and year, and skips existing viewings of the same film on the same day. Watched-list rows skip any film already logged. Undo removes the batch’s viewings, including their notes, ratings and later edits. It keeps the history record, other logs and shared films. Older imports cannot be identified retrospectively.
+
+Deploy the database migrations and the `films` function together with the frontend. Existing films without IDs remain available. New films require a positive TMDB ID, and members cannot insert films directly.
+
+### Timestamps and access
+
+Give every new table a database-managed `created_at timestamptz not null default now()`. The new timestamps on existing tables stay null for historical events with unknown dates. A film’s creation time records when Camp Kino first stored it, which can happen just by opening its page.
+
+For new viewings, notes and profiles, `updated_at` starts at creation time. Database triggers advance it when the viewing’s film, date or score changes, when the note or tags change, or when a member edits their bio or favorites. Saving identical values leaves it unchanged. Editing a private note never advances the public viewing’s timestamp.
+
+Owners can call `set_member_active(target, enabled)` with a member ID and a boolean. Disabling access records the owner and time in `deactivated_by` and `deactivated_at`. Restoring access clears both. The read-only `active` column also respects accounts blocked before tracking began. Their dates and actors remain unknown.
 
 ## Folders
 
@@ -128,6 +182,16 @@ npm test
 ```
 
 ## Deploy
+
+Before the issue #3 release, compare the linked project's migration history with the repository. The production application schema matched the repository through `20261222030000_discussion_activity.sql` at review time, but some earlier versions have different IDs. Reconcile that history before pushing migrations so earlier changes aren't replayed. The first pending change at review time was `20261222120000_whole_threads.sql` from PR #4.
+
+Check existing discussions before applying the subject migration. If this query returns any IDs, the migration stops until those discussions have a film and an opening post.
+
+```sql
+select t.id from public.threads t
+where not exists (select from public.thread_films f where f.thread_id = t.id)
+   or not exists (select from public.posts p where p.thread_id = t.id);
+```
 
 - **Front end:** push to `main`. Vercel builds and publishes it. Vercel needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY`. Both are public values: every visitor's browser receives them.
 - **Database:** add a new file to `supabase/migrations/`, test it locally, then apply it to the Supabase project.

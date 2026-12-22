@@ -2,22 +2,20 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { must, supabase } from './supabase';
 import { filmService, type TmdbFilm } from './tmdb';
-import type { Film, FilmRating, Log, Member, Thread } from './types';
+import type { Matched, FileKind } from './csv';
+import { micros, orderPosts } from './discussionVisits';
+import type { Category, Subject, Credit, Film, FilmRating, Log, Member, Thread } from './types';
 
 const MIN = 60_000;
 const DAY = 86_400_000;
 /** TMDB lets us keep its data for 6 months. We copy it again before that. */
 const TMDB_DAYS = 150;
 
-export type Imported = { title: string; year: number; date: string; note: string; tags: string[] };
-
-/** Normalize individual tags while preserving punctuation. */
-export const cleanTags = (text: string[]) =>
-  [...new Set(text.map((t) => t.trim().replace(/\s+/g, ' ').toLowerCase().slice(0, 50)).filter(Boolean))].slice(0, 30);
+export { cleanTags } from './csv';
 
 /** The film on our list that this TMDB film is, if any. */
 export const sameFilm = (films: Film[], t: TmdbFilm) =>
-  films.find((f) => f.tmdbId === t.tmdbId) ?? films.find((f) => !f.tmdbId && f.year === t.year && f.title.toLowerCase() === t.title.toLowerCase());
+  films.find((f) => f.tmdbId === t.tmdbId);
 
 /** Reads every row. The server sends 1000 at a time. */
 async function rows(table: string, columns: string, where: Record<string, string> = {}): Promise<any[]> {
@@ -32,23 +30,40 @@ async function rows(table: string, columns: string, where: Record<string, string
   }
 }
 
-const toFilm = (r: any): Film => ({
-  id: r.id, title: r.title, year: r.year, director: r.director ?? undefined, poster: r.poster ?? undefined,
-  tmdbId: r.tmdb_id ?? undefined, tmdbAt: r.tmdb_at ? Date.parse(r.tmdb_at) : undefined,
-  genres: r.genres ?? undefined, country: r.country ?? undefined, language: r.language ?? undefined,
-  runtime: r.runtime ?? undefined, cast: r.top_cast ?? undefined,
-});
+const regions = new Intl.DisplayNames(['en'], { type: 'region' });
+const languages = new Intl.DisplayNames(['en'], { type: 'language' });
+function toFilm(r: any): Film {
+  const credits: Credit[] = r.credits ?? [];
+  const directors = credits.filter(c => c.kind === 'crew' && c.role === 'Director');
+  const cast = credits.filter(c => c.kind === 'cast').map(c => c.name);
+  const legacy = r.legacy_facts;
+  return {
+    id: r.id, title: r.title, year: r.year, poster: r.poster ?? undefined, credits,
+    director: directors.map(c => c.name).join(', ') || legacy?.director, cast: legacy?.cast ?? [...new Set(cast)],
+    tmdbId: r.tmdb_id ?? undefined, tmdbAt: r.tmdb_at ? Date.parse(r.tmdb_at) : undefined,
+    tmdbCheckedAt: r.tmdb_checked_at ? Date.parse(r.tmdb_checked_at) : undefined,
+    genres: r.genre_ids ? r.genre_names ?? [] : undefined,
+    country: r.country_codes?.length ? regions.of(r.country_codes[0]) : legacy?.country,
+    language: r.language_code && r.language_code !== 'xx' ? languages.of(r.language_code) : legacy?.language,
+    runtime: r.runtime ?? undefined,
+  };
+}
 const toLog = (r: any): Log => {
   const mine = [r.private_notes ?? []].flat()[0];
-  return { id: r.id, memberId: r.member_id, filmId: r.film_id, date: r.seen_on, createdAt: r.created_at, score: r.score ?? undefined, note: mine?.body ?? '', tags: mine?.tags ?? [] };
+  const source = [r.import_details ?? []].flat()[0];
+  return {
+    id: r.id, memberId: r.member_id, filmId: r.film_id, date: r.seen_on, createdAt: r.created_at,
+    letterboxdUri: source?.letterboxd_uri ?? undefined, score: r.score ?? undefined,
+    note: mine?.body ?? '', tags: mine?.tags ?? [],
+  };
 };
 
-const loadFilms = async () => (await rows('films', '*')).map(toFilm);
-const loadMine = async (me: string) => (await rows('viewings', '*, private_notes(body, tags)', { member_id: me })).map(toLog);
+const loadFilms = async () => (await rows('film_catalog', '*')).map(toFilm);
+const loadMine = async (me: string) => (await rows('viewings', '*, private_notes(body, tags), import_details(letterboxd_uri)', { member_id: me })).map(toLog);
 async function loadTalk() {
   const [members, threads, ratings] = await Promise.all([
     rows('members', 'id, name, bio, owner, favorite_1, favorite_2, favorite_3, favorite_4'),
-    rows('threads', 'id, title, title_spoiler, thread_films(film_id, position), posts(id, author_id, body, reply_to, created_at)'),
+    rows('threads', 'id, title, title_spoiler, category, film_id, person:people(id,name,profile), opening_post_id, posts!posts_thread_id_fkey(id, author_id, body, reply_to, created_at)'),
     rows('film_ratings', '*'),
   ]);
   return {
@@ -59,32 +74,33 @@ async function loadTalk() {
     ratings: ratings.map((r): FilmRating => ({ memberId: r.member_id, filmId: r.film_id, score: r.score })),
     threads: threads.filter((t) => t.posts.length).map((t): Thread => ({
       id: t.id, title: t.title, titleSpoiler: t.title_spoiler,
-      filmIds: t.thread_films.sort((a: any, b: any) => a.position - b.position).map((f: any) => f.film_id),
-      posts: t.posts
-        .map((p: any) => ({ id: p.id, authorId: p.author_id ?? '', at: Date.parse(p.created_at), body: p.body, replyTo: p.reply_to ?? undefined }))
-        .sort((a: any, b: any) => a.at - b.at),
+      category: t.category, ...(t.person ? { person: t.person } : { filmId: t.film_id }),
+      posts: orderPosts(t.opening_post_id, t.posts.map((p: any) => ({
+        id: p.id, authorId: p.author_id ?? '', at: Date.parse(p.created_at), micros: micros(p.created_at),
+        body: p.body, replyTo: p.reply_to ?? undefined,
+      }))),
     })),
   };
 }
 
 export const newest = (a: Log, b: Log) =>
-  b.date.localeCompare(a.date) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || b.id.localeCompare(a.id);
+  (b.date ?? '').localeCompare(a.date ?? '') || (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || b.id.localeCompare(a.id);
 
 type Loaded = { films: Film[]; logs: Log[]; members: Member[]; ratings: FilmRating[]; threads: Thread[] };
 export type Where = { film_id: string } | { member_id: string };
 
 /** Everything that changes data. Each one throws when the server refuses or is not available. See useAct. */
 export type Actions = {
-  addFilm: (title: string, year: number) => Promise<string>;
   addTmdbFilm: (tmdbId: number) => Promise<string>;
   /** Adds the director, poster, genres, country, language, runtime and cast. */
   addDetails: (filmId: string) => Promise<unknown>;
-  saveLog: (input: { id?: string; filmId: string; date: string; note: string; tags: string[] }, rating?: number | null) => Promise<string>;
-  /** Each discussion belongs to one film. */
-  addThread: (title: string, filmId: string, body: string, titleSpoiler: boolean) => Promise<string>;
+  saveLog: (input: { id?: string; filmId: string; date: string | null; note: string; tags: string[] }, rating?: number | null) => Promise<string>;
+  /** Each discussion has one subject and a fixed category. */
+  addThread: (title: string, subject: Subject, body: string, titleSpoiler: boolean, category: Category) => Promise<string>;
   addPost: (threadId: string, body: string, replyTo?: string) => Promise<string>;
   /** Adds viewings that you did not log yet. Returns how many were new. */
-  importLogs: (entries: Imported[]) => Promise<number>;
+  importLogs: (entries: Matched[], kind: FileKind, total: number) => Promise<number>;
+  undoImport?: (batch: string) => Promise<number>;
   saveProfile: (bio: string, favorites: (string | null)[]) => Promise<void>;
   /** Who saw this film, or what this person saw. */
   viewings: (where: Where) => Promise<Log[]>;
@@ -111,12 +127,13 @@ export function views(data: Loaded, me: Member) {
       for (const t of data.logs.flatMap((l) => l.tags)) count.set(t, (count.get(t) ?? 0) + 1);
       return [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)! || a.localeCompare(b));
     },
-    threadsFor: (filmId: string) => data.threads.filter((t) => t.filmIds.includes(filmId)).sort((a, b) => lastPost(b) - lastPost(a)),
+    threadsFor: (filmId: string) => data.threads.filter((t) => t.filmId === filmId).sort((a, b) => lastPost(b) - lastPost(a)),
     /** Trending films = how many different people posted about them in the last week, then the latest post. No other numbers. */
     trending: (limit: number) => {
       const scores = new Map<string, { people: Set<string>; last: number }>();
       for (const t of data.threads) {
-        for (const id of t.filmIds) {
+        if (t.filmId) {
+          const id = t.filmId;
           const s = scores.get(id) ?? { people: new Set<string>(), last: 0 };
           for (const p of t.posts) {
             if (Date.now() - p.at < 7 * DAY) s.people.add(p.authorId);
@@ -147,11 +164,6 @@ function useActions(me: Member): Actions {
       return f.id;
     };
     return {
-      addFilm: async (title, year) => {
-        const id = await must(supabase.rpc('add_film', { title, year }));
-        await reload('films');
-        return id;
-      },
       addTmdbFilm: (tmdbId) => askFilmService({ tmdbId }),
       addDetails: (filmId) => askFilmService({ filmId }),
       saveLog: async (input, rating) => {
@@ -159,14 +171,14 @@ function useActions(me: Member): Actions {
           viewing_id: input.id ?? crypto.randomUUID(), film_id: input.filmId, seen_on: input.date, note: input.note, tags: input.tags,
         };
         await must(rating === undefined
-          ? supabase.rpc('save_viewing', { ...args, talk: false })
+          ? supabase.rpc('save_viewing', args)
           : supabase.rpc('save_rated_viewing', { ...args, rating }));
         await reload('mine', 'talk', 'viewings');
         return args.viewing_id;
       },
-      addThread: async (title, filmId, body, titleSpoiler) => {
+      addThread: async (title, subject, body, titleSpoiler, category) => {
         const id = crypto.randomUUID();
-        await must(supabase.rpc('start_thread', { thread_id: id, title, film_ids: [filmId], body, title_spoiler: titleSpoiler }));
+        await must(supabase.rpc('start_thread', { thread_id: id, title, film_id: subject.filmId, person_id: subject.person?.id, category, body, title_spoiler: titleSpoiler }));
         await reload('talk');
         return id;
       },
@@ -176,11 +188,15 @@ function useActions(me: Member): Actions {
         await reload('talk');
         return id;
       },
-      importLogs: async (entries) => {
-        let added = 0;
-        for (let i = 0; i < entries.length; i += 250) added += await must(supabase.rpc('import_viewings', { entries: entries.slice(i, i + 250) }));
-        await reload('films', 'mine', 'viewings');
+      importLogs: async (entries, file_kind, total_rows) => {
+        const added = await must(supabase.rpc('import_viewings', { entries, file_kind, total_rows }));
+        await reload('films', 'mine', 'viewings', 'imports');
         return added;
+      },
+      undoImport: async (batch) => {
+        const removed = await must(supabase.rpc('undo_import', { batch }));
+        await reload('mine', 'talk', 'viewings', 'imports');
+        return removed;
       },
       saveProfile: async (bio, favorites) => {
         await must(supabase.from('members').update({
@@ -204,7 +220,7 @@ function Ready({ data, me, children }: { data: Loaded; me: Member; children: Rea
   useEffect(() => {
     let stop = false;
     void (async () => {
-      for (const f of data.films.filter((x) => x.tmdbId && x.tmdbAt && Date.now() - x.tmdbAt > TMDB_DAYS * DAY).slice(0, 20)) {
+      for (const f of data.films.filter((x) => x.tmdbId && x.tmdbAt && Date.now() - x.tmdbAt > TMDB_DAYS * DAY && Date.now() - (x.tmdbCheckedAt ?? 0) > DAY).slice(0, 20)) {
         if (!stop) await addDetails(f.id).catch(() => undefined);
       }
     })();
@@ -228,7 +244,7 @@ export function StoreProvider({ userId, newcomer, failed, children }: {
   const missing = useMemo(() => {
     const known = new Set(films.data?.map((f) => f.id));
     return talk.data && films.data
-      ? [...talk.data.threads.flatMap(t => t.filmIds), ...talk.data.members.flatMap(m => m.favorites?.filter(id => id !== null) ?? [])].filter((id) => !known.has(id)).join()
+      ? [...talk.data.threads.flatMap(t => t.filmId ?? []), ...talk.data.members.flatMap(m => m.favorites?.filter(id => id !== null) ?? [])].filter((id) => !known.has(id)).join()
       : '';
   }, [films.data, talk.data]);
   useEffect(() => { if (missing) void cache.invalidateQueries({ queryKey: ['films'] }); }, [missing, cache]);
@@ -265,7 +281,7 @@ export function useFilmViewings(filmId: string) {
   const { data } = useStore();
   const query = useViewingsQuery({ film_id: filmId });
   // Logs are newest first. Older ratings may have no corresponding diary entry.
-  const latest = new Map<string, string | undefined>();
+  const latest = new Map<string, string | null | undefined>();
   for (const log of query.data ?? []) {
     if (!latest.has(log.memberId)) latest.set(log.memberId, log.date);
   }

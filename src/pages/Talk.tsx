@@ -1,5 +1,5 @@
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { LinkButton, Columns, MemberLink, NotFound, Panel, ThreadTable, useTitle } from '../components';
+import { LinkButton, Columns, MemberLink, NotFound, Panel, DiscussionSections, useTitle } from '../components';
 import { sawWhen, useStore, useFilmViewings } from '../store';
 
 /** Where you land after logging a film: the conversation to join, or the one to start. */
@@ -32,7 +32,7 @@ export function Talk() {
               {people.map(({ memberId, date }) => (
                 <li key={memberId}>
                   <MemberLink id={memberId} avatar />
-                  <div className="meta">{date ? `Saw it ${sawWhen(date)}` : 'Rated without a log'}</div>
+                  <div className="meta">{date ? `Saw it ${sawWhen(date)}` : date === null ? 'Date unknown' : 'Rated without a log'}</div>
                 </li>
               ))}
             </ul>
@@ -42,7 +42,7 @@ export function Talk() {
         {threads.length > 0 && (
           <section className="stack-sm">
             <h2 className="h2">Join a discussion</h2>
-            <ThreadTable threads={threads} label={`Discussions about ${f.title}`} />
+            <DiscussionSections threads={threads} name={f.title} />
             <div><Link to={`/film/${id}`}>See the whole board</Link></div>
           </section>
         )}

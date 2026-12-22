@@ -2,14 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useWatchlist } from '../useWatchlist';
 import { Icon, IconButton, Rating } from '@tangible/ui';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { LinkButton, NotFound, tagLink, Poster, ThreadTable, useDetails, useTitle } from '../components';
+import { LinkButton, NotFound, tagLink, Poster, DiscussionSections, useDetails, useTitle } from '../components';
 import { toDate, useStore } from '../store';
 import { FilmScore } from '../FilmScore';
 import { useState } from 'react';
 import { backdropUrl, filmService, profileUrl } from '../tmdb';
 import './FilmBoard.css';
 
-type Credit = { name: string; role: string; profile?: string | null };
+type Credit = { id?: string; name: string; role: string; profile?: string | null };
 type Overview = { backdrop?: string | null; synopsis: string; cast: Credit[]; crew: Credit[] };
 
 function FilmBackdrop({ path }: { path: string }) {
@@ -23,7 +23,7 @@ function FilmBackdrop({ path }: { path: string }) {
   );
 }
 
-const personLink = (name: string) => `/films?person=${encodeURIComponent(name)}`;
+const personLink = (name: string, id?: string) => id ? `/person/${id}` : `/films?person=${encodeURIComponent(name)}`;
 
 function Portrait({ name, profile }: Pick<Credit, 'name' | 'profile'>) {
   const [failed, setFailed] = useState(false);
@@ -42,13 +42,13 @@ function Credits({ title, credits }: { title: string; credits: Credit[] }) {
     <section className="stack-sm">
       <h2>{title}</h2>
       <div className="film-credits">
-        {credits.map(({ name, role, profile }, i) => (
+        {credits.map(({ id, name, role, profile }, i) => (
           <div key={`${name}-${i}`}>
-            <Link to={personLink(name)}>
+            <Link to={personLink(name, id)}>
               <Portrait key={profile} name={name} profile={profile} />
               <span>{name}</span>
             </Link>
-            {role && <p className="light">{role.replaceAll(' · ', ', ')}</p>}
+            {role && <p className="light">{role}</p>}
           </div>
         ))}
       </div>
@@ -74,10 +74,18 @@ export function FilmBoard() {
   const threads = threadsFor(id);
   const logs = data.logs.filter(log => log.filmId === id);
   const mine = logs[0];
-  const directors = f.director?.split(', ') ?? [];
+  const cast = f.credits?.filter(c => c.kind === 'cast').slice(0, 6) ?? [];
+  const roles = new Map<string, Credit>();
+  for (const c of f.credits ?? []) {
+    if (c.kind !== 'crew') continue;
+    const previous = roles.get(c.id);
+    roles.set(c.id, { ...c, role: previous ? `${previous.role}, ${c.role}` : c.role });
+  }
+  const crew = [...roles.values()];
+  const directors: Credit[] = f.credits?.filter(c => c.kind === 'crew' && c.role === 'Director') ?? [];
+  if (!directors.length && f.director) directors.push({ name: f.director, role: 'Director' });
   const minutes = f.runtime ?? 0;
   const duration = [minutes >= 60 && `${Math.floor(minutes / 60)} hr`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');
-  const start = <LinkButton to={`/new?film=${id}`} label="Start a discussion" size="sm" variant="outline" leftIconName="edit-solid" />;
 
   return (
     <article className="film-board stack">
@@ -97,8 +105,8 @@ export function FilmBoard() {
               {f.genres.join(', ')}
             </span>}
           </p>
-          {!!directors.length && <p className="light">Directed by {directors.map((name, i) =>
-            <span key={name}>{i > 0 && ', '}<Link to={personLink(name)}>{name}</Link></span>)}</p>}
+          {!!directors.length && <p className="light">Directed by {directors.map(({ name, id }, i) =>
+            <span key={id ?? name}>{i > 0 && ', '}<Link to={personLink(name, id)}>{name}</Link></span>)}</p>}
         </div>
         <div className="film-actions">
           <IconButton disabled={saving} focusableWhenDisabled icon={failed ? 'undo' : saved.has(id) ? 'bookmark-solid' : 'bookmark'} variant="outline" size="sm"
@@ -111,19 +119,16 @@ export function FilmBoard() {
       </header>
       <div className="film-columns">
         <div className="stack">
-          <section className="stack-sm">
-            <div className="title-row"><h2>Discussions</h2>{start}</div>
-            <ThreadTable key={id} threads={threads} label={`Discussions about ${f.title}`} films={false} paginate />
-          </section>
+          <DiscussionSections name={f.title} threads={threads} start={`/new?film=${id}`} />
           {mine && (
             <details key={id} className="viewing-history" open={params.get('logs') === '1'}>
               <summary>Your logs ({logs.length})</summary>
               {logs.map(log => (
                 <div key={log.id} className="stack-xs">
                   <div className="title-row">
-                    <time dateTime={log.date}>{toDate(log.date).toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
+                    {log.date ? <time dateTime={log.date}>{toDate(log.date).toLocaleDateString(undefined, { dateStyle: 'medium' })}</time> : <span>Date unknown</span>}
                     {log.score ? <Rating readOnly max={10} value={log.score} size="sm" gap="0" theme="primary" /> : <span className="light">Unrated</span>}
-                    <Link to={`/log?edit=${log.id}`} aria-label={`Edit viewing on ${log.date}`}>Edit</Link>
+                    <Link to={`/log?edit=${log.id}`} aria-label={log.date ? `Edit viewing on ${log.date}` : 'Edit undated viewing'}>Edit</Link>
                   </div>
                   {log.note && <p className="prose">{log.note}</p>}
                   {!!log.tags.length && <div className="row">{log.tags.map(tag => <Link key={tag} to={tagLink(tag)}>{tag}</Link>)}</div>}
@@ -134,8 +139,8 @@ export function FilmBoard() {
         </div>
         <aside className="stack">
           <FilmScore id={id} />
-          <Credits title="Cast" credits={details?.cast ?? (f.cast ?? []).slice(0, 6).map(name => ({ name, role: '' }))} />
-          <Credits title="Crew" credits={details?.crew ?? directors.map(name => ({ name, role: 'Director' }))} />
+          <Credits title="Cast" credits={cast.length ? cast : details?.cast ?? (f.cast ?? []).slice(0, 6).map(name => ({ name, role: '' }))} />
+          <Credits title="Crew" credits={crew.length ? crew : details?.crew ?? directors} />
         </aside>
       </div>
     </article>

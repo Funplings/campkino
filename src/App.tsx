@@ -2,10 +2,9 @@ import { Button, Dropdown, useToast } from '@tangible/ui';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Navigate, Route, Routes, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom';
 import { NotFound } from './components';
-import { Invites, Joined, Profile } from './pages/Account';
+import { Joined, Profile } from './pages/Account';
 import { colorLabEnabled } from './colors';
 import { Colors } from './pages/Colors';
-import { StatsPage } from './pages/Stats';
 import { FilmBoard } from './pages/FilmBoard';
 import SiteShell from './patterns/shared/SiteShell';
 import { WatchlistPage } from './pages/FilmShelves';
@@ -15,6 +14,7 @@ import { Home } from './pages/Home';
 import { LogFilm } from './pages/LogFilm';
 import { MemberPage } from './pages/Member';
 import { NewThread } from './pages/NewThread';
+import { PersonPage } from './pages/Person';
 import { OpenFilm } from './pages/OpenFilm';
 import { Talk } from './pages/Talk';
 import { ThreadPage } from './pages/Thread';
@@ -57,8 +57,6 @@ function AccountMenu({ trigger }: { trigger: ReactNode }) {
         <Dropdown.Header>{me.name}</Dropdown.Header>
         <Dropdown.Item href={`/member/${me.id}`}>Profile</Dropdown.Item>
         <Dropdown.Item href="/following">Following</Dropdown.Item>
-        {!demo && <Dropdown.Item href="/invite">Invite friends</Dropdown.Item>}
-        {me.owner && !demo && <Dropdown.Item href="/stats">Stats</Dropdown.Item>}
         {colorLabEnabled && me.owner && <Dropdown.Item href="/dev/colors">Colors</Dropdown.Item>}
         <Dropdown.Separator />
         {demo ? (
@@ -106,6 +104,7 @@ export function App() {
         <Route path="/log" element={<LogFilm />} />
         <Route path="/film/:id" element={<FilmBoard />} />
         <Route path="/film/:id/talk" element={<Talk />} />
+        <Route path="/person/:id" element={<PersonPage />} />
         <Route path="/tmdb/:id" element={<OpenFilm />} />
         <Route path="/discussion/:id" element={<ThreadPage />} />
         <Route path="/new" element={<NewThread />} />
@@ -113,9 +112,7 @@ export function App() {
         <Route path="/watched" element={<Watched />} />
         <Route path="/member/:id" element={<MemberPage />} />
         <Route path="/profile" element={<Profile />} />
-        <Route path="/invite" element={<Invites />} />
         <Route path="/join/:code" element={<Joined />} />
-        <Route path="/stats" element={<StatsPage />} />
         {colorLabEnabled && <Route path="/dev/colors" element={<Colors />} />}
         <Route path="/search" element={<Home />} />
         <Route path="*" element={<NotFound what="This page" />} />
