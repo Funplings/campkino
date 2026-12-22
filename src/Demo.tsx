@@ -90,19 +90,23 @@ export function Demo({ children }: { children: ReactNode }) {
         const t = await filmService<any>(f.tmdbId ? { tmdbId: f.tmdbId } : { title: f.title, year: f.year });
         setData((d) => ({ ...d, films: d.films.map((x) => (x.id === filmId ? { ...x, tmdbId: t.tmdb_id, director: x.director ?? t.director ?? undefined, poster: t.poster ?? undefined, tmdbAt: Date.now(), ...facts(t) } : x)) }));
       },
-      saveLog: async (input, rating) => setData((d) => {
-        const previous = d.logs.find(l => l.id === input.id);
-        const log: Log = {
-          ...input, id: input.id ?? uid(), memberId: me.id, note: input.note.trim(),
-          createdAt: previous ? previous.createdAt : new Date().toISOString(),
-          score: rating === undefined ? previous?.score : rating ?? undefined,
-        };
-        return {
-          ...d,
-          logs: [...d.logs.filter((l) => l.id !== log.id), log],
-          legacyRatings: d.legacyRatings?.filter(r => !log.score || r.memberId !== me.id || r.filmId !== log.filmId),
-        };
-      }),
+      saveLog: async (input, rating) => {
+        const id = input.id ?? uid();
+        setData((d) => {
+          const previous = d.logs.find(l => l.id === input.id);
+          const log: Log = {
+            ...input, id, memberId: me.id, note: input.note.trim(),
+            createdAt: previous ? previous.createdAt : new Date().toISOString(),
+            score: rating === undefined ? previous?.score : rating ?? undefined,
+          };
+          return {
+            ...d,
+            logs: [...d.logs.filter((l) => l.id !== log.id), log],
+            legacyRatings: d.legacyRatings?.filter(r => !log.score || r.memberId !== me.id || r.filmId !== log.filmId),
+          };
+        });
+        return id;
+      },
       addThread: async (title, filmId, body, titleSpoiler) => {
         const id = uid();
         setData((d) => ({ ...d, threads: [...d.threads, { id, title: title.trim(), titleSpoiler, filmIds: [filmId], posts: [{ id: uid(), authorId: me.id, at: Date.now(), body: body.trim() }] }] }));

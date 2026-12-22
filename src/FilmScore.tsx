@@ -84,7 +84,7 @@ export function FilmScore({ id }: { id: string }) {
       </> : <p className="light">No ratings yet.</p>}
       {viewing ? (
         <ScorePicker inline value={score ?? 0} busy={busy}
-          onChange={value => { if (value !== score) void act(() => saveLog(viewing, value)); }} />
+          onChange={value => { if (value !== score) void act(async () => { await saveLog(viewing, value); }); }} />
       ) : (
         <p><Link to={`/log?film=${id}`}>Log this film</Link> to rate it.</p>
       )}

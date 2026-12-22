@@ -79,7 +79,7 @@ export type Actions = {
   addTmdbFilm: (tmdbId: number) => Promise<string>;
   /** Adds the director, poster, genres, country, language, runtime and cast. */
   addDetails: (filmId: string) => Promise<unknown>;
-  saveLog: (input: { id?: string; filmId: string; date: string; note: string; tags: string[] }, rating?: number | null) => Promise<void>;
+  saveLog: (input: { id?: string; filmId: string; date: string; note: string; tags: string[] }, rating?: number | null) => Promise<string>;
   /** Each discussion belongs to one film. */
   addThread: (title: string, filmId: string, body: string, titleSpoiler: boolean) => Promise<string>;
   addPost: (threadId: string, body: string, replyTo?: string) => Promise<string>;
@@ -162,6 +162,7 @@ function useActions(me: Member): Actions {
           ? supabase.rpc('save_viewing', { ...args, talk: false })
           : supabase.rpc('save_rated_viewing', { ...args, rating }));
         await reload('mine', 'talk', 'viewings');
+        return args.viewing_id;
       },
       addThread: async (title, filmId, body, titleSpoiler) => {
         const id = crypto.randomUUID();
