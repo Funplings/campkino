@@ -101,7 +101,7 @@ export function FilmBoard() {
             <span key={name}>{i > 0 && ', '}<Link to={personLink(name)}>{name}</Link></span>)}</p>}
         </div>
         <div className="film-actions">
-          <IconButton disabled={saving} icon={failed ? 'undo' : saved.has(id) ? 'bookmark-solid' : 'bookmark'} variant="outline" size="sm"
+          <IconButton disabled={saving} focusableWhenDisabled icon={failed ? 'undo' : saved.has(id) ? 'bookmark-solid' : 'bookmark'} variant="outline" size="sm"
             label={failed ? 'Retry loading watchlist' : saved.has(id) ? 'Remove from watchlist' : 'Add to watchlist'} showTooltip onClick={failed ? retry : () => toggle(id)} />
           <LinkButton to={mine ? `/log?edit=${mine.id}` : `/log?film=${id}`} theme="primary" variant="solid" size="sm"
             label={mine ? 'Edit log' : 'Log this film'} />

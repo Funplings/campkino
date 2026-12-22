@@ -45,7 +45,7 @@ function usePrivateIds(table: Table) {
       }
     },
     onSuccess: () => cache.invalidateQueries({ queryKey }),
-    onError: () => toast({ theme: 'danger', title: table === 'reply_reads'
+    onError: () => toast({ stripe: true, theme: 'danger', title: table === 'reply_reads'
       ? 'Could not mark replies as read. Try again.' : 'Could not update followed discussions. Try again.' }),
   });
   return { ids, change: change.mutate, busy: change.isPending, loading: query.isPending,

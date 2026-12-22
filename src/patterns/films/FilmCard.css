@@ -67,7 +67,7 @@
 }
 
 .film-card__title:focus-visible::after {
-  outline: var(--tui-focus-ring-width) solid var(--tui-color-focus-ring);
+  outline: var(--tui-focus-ring-width) solid var(--tui-focus-ring-color);
   outline-offset: var(--tui-focus-ring-offset);
 }
 

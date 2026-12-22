@@ -149,13 +149,13 @@ function ReplyLink({ id, name }: { id: string; name: string }) {
     event.preventDefault();
     try {
       await navigator.clipboard.writeText(href);
-      toast({ theme: 'success', title: 'Reply link copied' });
+      toast({ stripe: true, theme: 'success', title: 'Reply link copied' });
     } catch {
-      toast({ theme: 'danger', title: 'Copy the link by right-clicking or holding the link icon.' });
+      toast({ stripe: true, theme: 'danger', title: 'Copy the link by right-clicking or holding the link icon.' });
     }
   };
   return (
-    <IconButton icon="link" href={href} className="reply__link" title="Copy link to reply"
+    <IconButton icon="link" href={href} className="reply__link"
       label={`Copy link to reply by ${name}`} onClick={copy} />
   );
 }

@@ -44,7 +44,7 @@ function AccountMenu({ trigger }: { trigger: ReactNode }) {
 
   const restore = () => {
     const undo = demo!.reset();
-    const id = toast({
+    const id = toast({ stripe: true,
       title: 'Sample data restored',
       actions: <Button size="sm" variant="outline" label="Undo" onClick={() => { undo(); dismiss(id); }} />,
     });
@@ -55,11 +55,11 @@ function AccountMenu({ trigger }: { trigger: ReactNode }) {
       <Dropdown.Trigger asChild>{trigger}</Dropdown.Trigger>
       <Dropdown.Content align="end">
         <Dropdown.Header>{me.name}</Dropdown.Header>
-        <Dropdown.Item onSelect={() => navigate(`/member/${me.id}`)}>Profile</Dropdown.Item>
-        <Dropdown.Item onSelect={() => navigate('/following')}>Following</Dropdown.Item>
-        {!demo && <Dropdown.Item onSelect={() => navigate('/invite')}>Invite friends</Dropdown.Item>}
-        {me.owner && !demo && <Dropdown.Item onSelect={() => navigate('/stats')}>Stats</Dropdown.Item>}
-        {colorLabEnabled && me.owner && <Dropdown.Item onSelect={() => navigate('/dev/colors')}>Colors</Dropdown.Item>}
+        <Dropdown.Item href={`/member/${me.id}`}>Profile</Dropdown.Item>
+        <Dropdown.Item href="/following">Following</Dropdown.Item>
+        {!demo && <Dropdown.Item href="/invite">Invite friends</Dropdown.Item>}
+        {me.owner && !demo && <Dropdown.Item href="/stats">Stats</Dropdown.Item>}
+        {colorLabEnabled && me.owner && <Dropdown.Item href="/dev/colors">Colors</Dropdown.Item>}
         <Dropdown.Separator />
         {demo ? (
           <>

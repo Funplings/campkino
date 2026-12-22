@@ -29,7 +29,7 @@ export function FilmStepHeader({ title, busy }: { title: string; busy: boolean }
   return (
     <div className="title-row">
       <h1 className="h1">{title}</h1>
-      <Button type="button" label="Back" leftIconName="arrow-left" variant="ghost" size="sm" disabled={busy} onClick={back} />
+      <Button type="button" label="Back" leftIconName="arrow-left" variant="ghost" size="sm" disabled={busy} focusableWhenDisabled onClick={back} />
     </div>
   );
 }

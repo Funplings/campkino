@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@tangible/ui';
 import { DOMSerializer, Slice } from 'prosemirror-model';
 import { defaultMarkdownSerializer } from 'prosemirror-markdown';
@@ -54,10 +54,17 @@ export function DiscussionEditor({ label, initial = '', disabled, focus, onChang
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const [state, setState] = useState<EditorState>();
+  const errorId = useId();
+  // While posting, the text can't change, but the editor stays editable: a
+  // contenteditable that turns off drops focus to the page (Ctrl+Enter posts
+  // from here).
+  const busy = useRef(disabled);
+  busy.current = disabled;
   useLayoutEffect(() => {
     const editor = new EditorView(host.current, {
       state: EditorState.create({ doc: parser.parse(initial), plugins: plugins() }),
       dispatchTransaction(tr) {
+        if (busy.current && tr.docChanged) return;
         const next = editor.state.apply(tr);
         editor.updateState(next);
         setState(next);
@@ -97,13 +104,14 @@ export function DiscussionEditor({ label, initial = '', disabled, focus, onChang
 
   useLayoutEffect(() => {
     view.current?.setProps({
-      editable: () => !disabled,
       attributes: {
         class: 'discussion-text', role: 'textbox', 'aria-label': label, 'aria-multiline': 'true',
         'aria-invalid': String(!!error), 'data-placeholder': reply ? 'Write a reply…' : '',
+        ...(disabled ? { 'aria-readonly': 'true' } : {}),
+        ...(error ? { 'aria-describedby': errorId } : {}),
       },
     });
-  }, [disabled, label, error, reply]);
+  }, [disabled, label, error, reply, errorId]);
 
   function run(name: string) {
     const editor = view.current!;
@@ -114,7 +122,7 @@ export function DiscussionEditor({ label, initial = '', disabled, focus, onChang
   const code = state && active(state, 'code_block');
   return <div className="discussion-editor stack-sm">
     <div ref={host} className="editor-surface" />
-    {error && <span role="alert" className="meta">{error}</span>}
+    {error && <span id={errorId} role="alert" className="meta">{error}</span>}
     <div className="reply-controls">
       <div className="formatting" role="group" aria-label="Text formatting">
         {tools.map(([name, title, icon]) => {

@@ -1,51 +1,32 @@
 import { Link } from 'react-router-dom';
-import { useState, type PointerEvent } from 'react';
 import { usePhone } from './usePhone';
 import { Button, IconButton, Rating } from '@tangible/ui';
-import { useAct } from './components';
+import { useRef } from 'react';
+import { useAct, useFocusRescue } from './components';
 import { useStore } from './store';
 
 type PickerProps = { value: number; onChange: (value: number) => void; busy?: boolean; inline?: boolean };
 
-function starAt(e: PointerEvent<HTMLDivElement>) {
-  const { left, width } = e.currentTarget.getBoundingClientRect();
-  return Math.max(1, Math.min(10, 1 + Math.floor(10 * (e.clientX - left) / width)));
-}
-
 export function ScorePicker({ value, onChange, busy, inline }: PickerProps) {
-  // Preview the drag locally so the film page saves only the final rating.
-  const [preview, setPreview] = useState<number>();
-  const shown = preview ?? value;
   const phone = usePhone();
+  const rescue = useFocusRescue();
+  const picker = useRef<HTMLDivElement>(null);
+  // Clearing removes Clear rating: focus goes back to the stars.
+  const clear = () => { rescue(() => [picker.current?.querySelector('[tabindex="0"]')]); onChange(0); };
+  // Rating handles drag-to-rate itself (a swipe previews, release commits),
+  // and stays focusable while a save is in flight.
   return (
-    <div className={inline ? "score-picker stack-xs" : "score-picker log-rating"}>
+    <div ref={picker} className={inline ? "score-picker stack-xs" : "score-picker log-rating"}>
       <div className="title-row">
         {inline && <span>Your rating</span>}
-        <span aria-live="polite">{shown ? `${shown} / 10` : 'Not rated'}</span>
+        <span aria-live="polite">{value ? `${value} / 10` : 'Not rated'}</span>
       </div>
-      <div className="score-stars"
-        onPointerDown={e => {
-          if (busy || !e.isPrimary || e.button !== 0) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          setPreview(starAt(e));
-        }}
-        onPointerMove={e => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) setPreview(starAt(e));
-        }}
-        onPointerUp={e => {
-          if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-          setPreview(undefined);
-          const next = starAt(e);
-          if (!busy && next !== value) onChange(next);
-        }}
-        onLostPointerCapture={() => setPreview(undefined)}
-      >
-        <Rating max={10} size="md" gap="0" theme="primary" value={shown} aria-label="Your rating out of 10"
-          onValueChange={onChange} disabled={busy} />
-      </div>
+      <Rating max={10} size="md" gap="0" theme="primary" fullWidth value={value}
+        aria-label="Your rating out of 10" onValueChange={onChange}
+        disabled={busy} focusableWhenDisabled />
       {!inline && value > 0 && (phone
-        ? <IconButton type="button" icon="close" variant="ghost" label="Clear rating" showTooltip disabled={busy} onClick={() => onChange(0)} />
-        : <Button type="button" variant="link" size="sm" label="Clear rating" disabled={busy} onClick={() => onChange(0)} />
+        ? <IconButton type="button" icon="close" variant="ghost" label="Clear rating" showTooltip disabled={busy} focusableWhenDisabled onClick={clear} />
+        : <Button type="button" variant="link" size="sm" label="Clear rating" disabled={busy} focusableWhenDisabled onClick={clear} />
       )}
     </div>
   );

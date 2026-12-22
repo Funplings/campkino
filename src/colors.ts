@@ -85,7 +85,9 @@ export function toCss(scheme: Scheme) {
   const block = (mode: Mode) => Object.entries(tokens(scheme, mode)).map(([k, v]) => `${k}: ${v};`).join('\n  ');
   const rules = (mode: Mode) => {
     const body = block(mode);
-    return body && `html[data-theme=${mode}] .tui-interface {\n  ${body}\n}\n@media (prefers-color-scheme: ${mode}) { html[data-theme=auto] .tui-interface {\n  ${body}\n} }\n`;
+    // :not([data-theme]): a nested interface with its own scheme (Toast's dark
+    // root) keeps TUI's palette for that scheme instead of the page's.
+    return body && `html[data-theme=${mode}] .tui-interface:not([data-theme]) {\n  ${body}\n}\n@media (prefers-color-scheme: ${mode}) { html[data-theme=auto] .tui-interface:not([data-theme]) {\n  ${body}\n} }\n`;
   };
   return rules('light') + rules('dark');
 }

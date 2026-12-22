@@ -10,7 +10,6 @@ body.tui-interface {
   --font-body: 'Nunito Variable', system-ui, sans-serif;
   --tui-font-family-sans: var(--font-body);
   --tui-font-family-base: var(--font-body);
-  --tui-typography-font-family: var(--font-body);
   font: var(--text)/1.5 var(--font-body);
   background: var(--tui-color-bg);
 }
@@ -184,23 +183,10 @@ form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
 .auth-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tui-spacing-md); }
 .auth-form > button[type=submit] { width: 100%; }
 .auth-footer { text-align: center; color: var(--tui-color-fg-secondary); }
-.auth-footer button, .auth-forgot {
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  font-weight: 600;
-  color: var(--tui-theme-primary-strong);
-  cursor: pointer;
-}
-.auth-forgot { justify-self: end; margin-top: -8px; font-size: 13px; }
-.auth-footer button:hover, .auth-forgot:hover { text-decoration: underline; }
+.auth-forgot { justify-self: end; margin-top: -8px; }
+.auth-card h1:focus { outline: none; }
 
 .score-picker { width: 100%; max-width: 340px; font-variant-numeric: tabular-nums; }
-.score-stars { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.score-picker .tui-rating { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); }
-.score-picker .tui-rating__item { max-height: none; }
-.score-picker .tui-rating__star { width: 100%; min-height: 32px; justify-content: center; }
 .log-rating {
   display: grid;
   grid-template-columns: minmax(0, 340px) auto;
@@ -277,7 +263,6 @@ form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
 
   .score-picker { max-width: none; }
   .log-rating { grid-template-columns: minmax(0, 1fr) 46px; grid-template-rows: auto 46px; }
-  .score-picker .tui-rating__star { min-height: 44px; }
 }
 
 @media (max-width: 600px) {
@@ -314,73 +299,26 @@ form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
   .log-details .poster { grid-row: 1; }
   .log-fields { grid-column: 1 / -1; }
 }
-.tag-entry { position: relative; width: 100%; }
-.tag-entry .tui-input-group { width: 100%; }
-.tag-suggestions {
-  position: absolute;
-  inset: auto 0 calc(100% + 4px);
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--tui-spacing-xs);
-  padding: var(--tui-spacing-sm);
-  background: var(--tui-color-bg-elevated);
-  border: 1px solid var(--tui-color-border);
-  border-radius: var(--tui-radius-md);
-  box-shadow: var(--tui-shadow-sm);
-}
-.tag-suggestions button {
-  background: var(--tui-color-bg-muted);
-  color: inherit;
-  border: 1px solid var(--tui-color-border);
-  border-radius: var(--tui-radius-md);
-  padding: 5px 9px;
-  font: inherit;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-.tag-suggestions button:is(:hover, [aria-selected=true]) {
-  color: var(--tui-theme-primary-strong);
-  border-color: currentColor;
-}
-
 .log-save:disabled { filter: grayscale(1); }
 
 .discussion-pager {
   scroll-margin-top: 72px;
-  --tui-pager-item-border: var(--tui-color-border-control);
 }
-.discussion-pager .tui-pager__item { border-color: var(--tui-pager-item-border); }
 
 .discussion-filter { --tui-segmented-radius: 6px; --tui-segmented-item-radius: 4px; }
 
-/* Toast portals need a matching foreground and surface in both color schemes. */
-.tui-toast {
-  --tui-notice-bg: var(--tui-color-bg-elevated);
-  --tui-notice-fg: var(--tui-color-fg);
-  --tui-notice-border: var(--tui-color-divider);
-  border-inline-start: 4px solid var(--_stripe);
-}
+.modal-title { font: 600 16px/1.4 var(--font-heading); margin: 0; }
+.favorite-search { width: 100%; }
+
+/* Toasts clear the phone tab bar. */
 @media (max-width: 767px) {
   body:has(.site-shell__bar) .tui-toast-region.is-placement-bottom {
-    inset-block-end: calc(68px + env(safe-area-inset-bottom));
+    --tui-toast-offset-bottom: calc(68px + env(safe-area-inset-bottom));
     --tui-toast-inset: var(--tui-spacing-md);
   }
+  /* Workaround for @tangible/ui 0.3.13: a narrow toast reserves no room for
+     its ×, so long titles run under it. Fixed in TUI (PR #440, next release);
+     delete this rule when upgrading past 0.3.13. */
+  .tui-toast.is-dismissible .tui-notice__inner { padding-inline-end: calc(var(--tui-spacing-md) + 2rem); }
 }
 
-.site-dialog {
-  width: min(440px, calc(100% - 32px));
-  box-sizing: border-box;
-  padding: 20px;
-  background: var(--tui-color-bg);
-  color: var(--tui-color-fg);
-  border: 1px solid var(--tui-color-divider);
-  border-radius: 14px;
-  font-size: 14px;
-}
-.site-dialog::backdrop { background: rgb(0 0 0 / 42%); }
-.site-dialog .row { justify-content: flex-end; }
-.site-dialog h2 { font: 600 16px/1.4 var(--font-heading); margin: 0; }
-@media (max-width: 380px) {
-  .site-dialog .row > button { flex: 1 1 100%; }
-}

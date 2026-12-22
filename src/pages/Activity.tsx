@@ -1,7 +1,7 @@
 import { Button, IconButton, SegmentedControl } from '@tangible/ui';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useDetails, useTitle } from '../components';
+import { useDetails, useFocusRescue, useTitle } from '../components';
 import { ago, dateTime, useStore } from '../store';
 import { posterUrl } from '../tmdb';
 import type { Thread } from '../types';
@@ -12,8 +12,9 @@ export function FollowButton({ id }: { id: string }) {
   const { followed, busy, loading, failed, toggle, retry } = useFollowing();
   const saved = followed.has(id);
   return (
-    <Button variant="outline" size="sm" disabled={loading || busy}
-      leftIconName={saved ? 'bookmark-solid' : 'bookmark'} aria-pressed={saved}
+    <Button variant="outline" size="sm" disabled={loading || busy} focusableWhenDisabled
+      // The label says the state ("Following"), so no aria-pressed: both would announce it twice.
+      leftIconName={saved ? 'bookmark-solid' : 'bookmark'}
       label={failed ? 'Retry' : saved ? 'Following' : 'Follow'}
       title={saved ? 'Unfollow discussion' : 'Follow discussion'}
       onClick={() => failed ? retry() : toggle(id)} />
@@ -33,7 +34,7 @@ function DiscussionItem({ thread, replyId, action, fresh, at, children }: {
           {movie?.poster ? <img src={posterUrl(movie.poster, 92)} alt="" loading="lazy" /> : movie?.year}
         </span>
         <span className="activity-copy">
-          {replyId && <span className="activity-action">{action}{fresh && <strong>New</strong>}</span>}
+          {replyId && <span className="activity-action">{action}{fresh && <> <strong>New</strong></>}</span>}
           <span className="activity-title">{thread.titleSpoiler ? 'Title hidden (spoilers)' : thread.title}</span>
           <span className="meta">{filmName(thread.filmIds[0])}</span>
           {!replyId && <span className="meta">{action}</span>}
@@ -59,9 +60,12 @@ export function Activity() {
   const list = onlyNew ? items.filter(item => unread.has(item.post.id)) : items;
   const visible = list.slice(0, limit);
   useDetails(visible.map(({ thread }) => thread.filmIds[0]));
+  const rescue = useFocusRescue();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const rows = useRef<HTMLUListElement>(null);
   return (
     <div className="activity-page stack">
-      <h1 className="h1 browse-title">Activity</h1>
+      <h1 className="h1 browse-title" ref={heading}>Activity</h1>
       <div className="title-row">
         <SegmentedControl aria-label="Filter activity" size="sm" variant="outline"
           value={onlyNew ? 'unread' : 'all'} onValueChange={value => {
@@ -73,18 +77,22 @@ export function Activity() {
         </SegmentedControl>
         {!loading && !failed && unread.size > 0 &&
           <Button variant="link" size="sm" label="Mark all as read" loading={busy}
-            onClick={() => markRead({ add: [...unread] })} />}
+            onClick={() => { rescue(() => [heading.current]); markRead({ add: [...unread] }); }} />}
       </div>
       {loading ? <p role="status">Loading replies…</p> : failed ?
         <Button variant="outline" onClick={retry} label="Retry loading replies" /> :
         !list.length ? <p role="status">{onlyNew ? 'You’re all caught up.' : 'Replies to your discussions and comments will appear here.'}</p> :
-        <ul className="activity-list" aria-label="Replies to you">
+        <ul className="activity-list" aria-label="Replies to you" ref={rows}>
           {visible.map(({ post, thread, direct }) => (
             <DiscussionItem key={post.id} thread={thread} replyId={post.id} at={post.at} fresh={unread.has(post.id)}
               action={nameOf(post.authorId) + (direct ? ' replied to your comment' : ' replied to your discussion')} />
           ))}
         </ul>}
-      {list.length > limit && <More onMore={() => setLimit(limit + 10)} />}
+      {list.length > limit && <More onMore={() => {
+        // The last page removes Show more: go on from the first new reply.
+        rescue(() => [rows.current?.querySelectorAll('a')[limit], heading.current]);
+        setLimit(limit + 10);
+      }} />}
     </div>
   );
 }
@@ -97,25 +105,35 @@ export function Following() {
   const threads = data.threads.filter(t => followed.has(t.id)).sort((a, b) => lastPost(b) - lastPost(a));
   const visible = threads.slice(0, limit);
   useDetails(visible.map(t => t.filmIds[0]));
+  const rescue = useFocusRescue();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const rows = useRef<HTMLUListElement>(null);
   return (
     <div className="activity-page stack">
-      <h1 className="h1 browse-title">Following</h1>
+      <h1 className="h1 browse-title" ref={heading}>Following</h1>
       {loading ? <p role="status">Loading discussions…</p> : failed ?
         <Button variant="outline" onClick={retry} label="Retry loading discussions" /> :
         !threads.length ? <p>Choose Follow on a <Link to="/">discussion</Link> to save it here.</p> :
-        <ul className="activity-list" aria-label="Followed discussions">
-          {visible.map(thread => {
+        <ul className="activity-list" aria-label="Followed discussions" ref={rows}>
+          {visible.map((thread, i) => {
             const count = thread.posts.length - 1;
             return (
               <DiscussionItem key={thread.id} thread={thread} at={lastPost(thread)}
                 action={count === 1 ? '1 reply' : `${count} replies`}>
                 <IconButton variant="ghost" icon="bookmark-solid" label="Unfollow discussion" showTooltip
-                  disabled={busy} onClick={() => toggle(thread.id)} />
+                  disabled={busy} focusableWhenDisabled onClick={() => {
+                    // The row goes: the next row's Unfollow, else the one before, else the heading.
+                    rescue(() => { const left = rows.current?.querySelectorAll('button') ?? []; return [left[i], left[i - 1], heading.current]; });
+                    toggle(thread.id);
+                  }} />
               </DiscussionItem>
             );
           })}
         </ul>}
-      {threads.length > limit && <More onMore={() => setLimit(limit + 10)} />}
+      {threads.length > limit && <More onMore={() => {
+        rescue(() => [rows.current?.querySelectorAll('a')[limit], heading.current]);
+        setLimit(limit + 10);
+      }} />}
     </div>
   );
 }

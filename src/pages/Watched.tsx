@@ -1,7 +1,7 @@
 import { Button, Checkbox, Chip, SearchInput, Select, useToast } from '@tangible/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { LinkButton, useAllDetails, useAct, useDetails, useTitle } from '../components';
+import { LinkButton, useAllDetails, useAct, useDetails, useFocusRescue, useTitle } from '../components';
 import { fold } from '../search';
 import { parseCsv } from '../csv';
 import { cleanTags, useStore } from '../store';
@@ -47,19 +47,29 @@ export function Watched() {
       return r.Name && year && /^\d{4}-\d\d-\d\d$/.test(date ?? '') ? [{ title: r.Name, year, date, note: r.Review ?? '', tags: cleanTags((r.Tags ?? '').split(',')) }] : [];
     });
     if (!rows.length) {
-      toast({ theme: 'danger', title: 'No films found', description: 'Choose diary.csv or watched.csv from your Letterboxd export.' });
+      toast({ stripe: true, theme: 'danger', title: 'No films found', description: 'Choose diary.csv or watched.csv from your Letterboxd export.' });
       return;
     }
     await act(async () => {
       const added = await importLogs(rows);
-      toast({ theme: 'success', title: added ? 'Films added' : 'These films are already here' });
+      toast({ stripe: true, theme: 'success', title: added ? 'Films added' : 'These films are already here' });
     });
+  };
+
+  const rescue = useFocusRescue();
+  const toolbar = useRef<HTMLDivElement>(null);
+  const summary = useRef<HTMLDivElement>(null);
+  const filterButton = () => toolbar.current?.querySelector('[data-tag-filter]');
+  /** After a chip goes: the chip that took its place, the one before it, else Filter by tag. */
+  const afterChip = (index: number) => () => {
+    const left = [...summary.current?.querySelectorAll('.tui-chip button') ?? []];
+    return [left[index], left[index - 1], filterButton()];
   };
 
   return (
     <div className="watched-page stack">
       <h1 className="h1 browse-title">Films watched</h1>
-      <div className="watched-toolbar">
+      <div className="watched-toolbar" ref={toolbar}>
         <Select value={order} aria-label="Sort films" onValueChange={value => {
           const next = new URLSearchParams(params);
           next.set('sort', String(value));
@@ -72,7 +82,7 @@ export function Watched() {
             ))}
           </Select.Content>
         </Select>
-        <Button variant="outline" label="Filter by tag" leftIconName="filter-lines"
+        <Button variant="outline" label="Filter by tag" leftIconName="filter-lines" data-tag-filter
           aria-expanded={showTags} onClick={() => setShowTags(!showTags)} />
         <LinkButton to="/log" leftIconName="plus" label="Log a film" />
       </div>
@@ -80,7 +90,7 @@ export function Watched() {
         <section className="watched-tags stack-sm" aria-label="Filter by tag">
           <SearchInput aria-label="Search tags" placeholder="Search tags" value={search} onValueChange={setSearch}
             onKeyDown={e => {
-              if (e.key === 'Escape') setShowTags(false);
+              if (e.key === 'Escape') { rescue(() => [filterButton()]); setShowTags(false); }
               if (e.key === 'Enter' && search.trim()) {
                 const match = choices.find(t => fold(t) === fold(search)) ?? choices[0];
                 if (match && !selected.includes(match)) setTags([...selected, match]);
@@ -94,11 +104,11 @@ export function Watched() {
           </div>
         </section>
       )}
-      <div className="row watched-summary">
+      <div className="row watched-summary" ref={summary}>
         <span role="status">{films.length} {films.length === 1 ? 'film' : 'films'}</span>
-        {selected.map(tag => <Chip key={tag} size="sm" onRemove={() => toggle(tag)}
+        {selected.map((tag, i) => <Chip key={tag} size="sm" onRemove={() => { rescue(afterChip(i)); toggle(tag); }}
           removeLabel={`Remove ${tag}`}>{tag}</Chip>)}
-        {selected.length > 0 && <Button variant="link" size="sm" label="Clear filters" onClick={() => setTags([])} />}
+        {selected.length > 0 && <Button variant="link" size="sm" label="Clear filters" onClick={() => { rescue(() => [filterButton()]); setTags([]); }} />}
       </div>
       {!films.length && <p>{selected.length ? 'No films match all selected tags.' : 'No films yet.'}</p>}
       <ul className="poster-grid">{films.map(f => <Tile key={f.id} film={f} />)}</ul>
