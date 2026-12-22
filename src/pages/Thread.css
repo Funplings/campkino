@@ -22,3 +22,6 @@
   .reply .composer { grid-template-columns: minmax(0, 1fr); }
   .reply .composer > .tui-avatar { display: none; }
 }
+
+/* Keep the send control and validation message reachable for pasted text. */
+.thread .composer textarea { max-height: min(45dvh, 360px); overflow-y: auto; }

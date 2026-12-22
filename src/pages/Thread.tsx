@@ -1,10 +1,11 @@
 import { Avatar, Button, Card, Dropdown, IconButton, Textarea, useToast } from '@tangible/ui';
-import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type SetStateAction } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type SetStateAction } from 'react';
 import { Link, useLocation, useNavigationType, useParams } from 'react-router-dom';
 import { FilmLinks, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
 import { ago, dateTime, useStore } from '../store';
 import type { Post, Thread } from '../types';
 import { rememberVisit } from '../discussionVisits';
+import { lengthError } from '../textLimits';
 import { useUnsavedChanges } from '../useUnsavedChanges';
 import './Thread.css';
 
@@ -213,6 +214,8 @@ function Composer({ label = 'Reply', focus = false, onSend }: { label?: string; 
   const [body, setBody] = useState('');
   const setDrafts = useContext(DraftCount);
   const dirty = !!body.trim();
+  const error = lengthError(body, 'reply');
+  const errorId = useId();
   useEffect(() => {
     if (!dirty) return;
     setDrafts(n => n + 1);
@@ -223,7 +226,7 @@ function Composer({ label = 'Reply', focus = false, onSend }: { label?: string; 
 
   const send = (e: FormEvent) => {
     e.preventDefault();
-    if (body.trim()) void act(async () => { await onSend(body); setBody(''); });
+    if (dirty && !error) void act(async () => { await onSend(body.trim()); setBody(''); });
   };
   return (
     <form className="composer" onSubmit={send}>
@@ -231,9 +234,11 @@ function Composer({ label = 'Reply', focus = false, onSend }: { label?: string; 
       <div className="stack-xs">
         <Textarea
           ref={setBox} readOnly={busy} rows={2} autoResize placeholder="Write a reply…" aria-label={label} value={body} onChange={(e) => setBody(e.target.value)}
+          aria-invalid={!!error} aria-describedby={error ? errorId : undefined}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(e); }}
         />
-        <IconButton type="submit" icon="send-solid" label="Post reply" size="sm" theme="primary" variant="solid" shape="circle" disabled={!body.trim()} loading={busy} />
+        {error && <span id={errorId} role="alert" className="meta">{error}</span>}
+        <IconButton type="submit" icon="send-solid" label="Post reply" size="sm" theme="primary" variant="solid" shape="circle" disabled={!dirty || !!error} loading={busy} />
       </div>
     </form>
   );
