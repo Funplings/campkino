@@ -37,9 +37,12 @@
 .home-byline a { position: relative; text-decoration: none; }
 .home-byline .home-match { color: var(--tui-theme-primary-strong); font-weight: 700; }
 .home-byline > span:first-child, .home-latest span { color: var(--tui-color-fg); }
+.home-threads .meta { font-size: 13px; }
 .home-threads li > .meta { text-align: right; }
-.home-threads strong { color: var(--tui-theme-primary-strong); }
-.home-latest a { position: relative; display: inline-block; color: inherit; text-decoration: none; }
+.home-threads strong, .home-count a { color: var(--tui-theme-primary-strong); }
+.home-count a { position: relative; display: block; min-height: 24px; font-weight: 700; text-decoration: none; }
+.home-count a:hover, .home-count a:focus-visible { text-decoration: underline; }
+.home-latest a { position: relative; display: inline-block; min-height: 24px; color: inherit; text-decoration: none; }
 .home-latest a:hover time, .home-latest a:focus-visible time { text-decoration: underline; }
 .home-latest time { display: block; }
 

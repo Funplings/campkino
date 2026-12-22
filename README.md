@@ -36,6 +36,7 @@ flowchart LR
 | Sign-in | Members sign in with email and password or Google. New accounts confirm their email once. Existing members who used email links can set a password through “Forgot password?” The Google button shows only when Google is on in Supabase. | `src/Gate.tsx` |
 | Invites | A person joins with a one-time invite link, or with an email address that an owner added. Owners make as many links as they want. Other members have a limit (3 by default, in `members.invite_limit`). A link stops working after 30 days. The site records who invited whom. | `src/pages/Account.tsx`, `src/invite.ts` |
 | Stats | An owner-only page (menu → Stats) with members, posts, films logged and invite links, by week. The numbers come from the database function `site_stats`. | `src/pages/Stats.tsx` |
+| New replies | This browser remembers up to 100 opened discussions per member in local storage. Each entry contains a thread ID and the latest post timestamp when opened. Clearing site data resets the markers. | `src/discussionVisits.ts` |
 | Visitor counts | Vercel Web Analytics. It gets the kind of page only (such as `/film/:id`), never ids, search words or invite codes. It uses no cookies. | `src/Visits.tsx` |
 | Database | Postgres in Supabase. Each table has row-level security rules. | `supabase/migrations/` |
 | Film service | A Supabase Edge Function. It browses and searches TMDB in pages, saving a film when a member opens or selects it. It keeps the TMDB token out of the browser, and only members can use it. | `supabase/functions/films/` |

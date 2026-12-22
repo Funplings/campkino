@@ -4,6 +4,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { FilmLinks, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
 import { ago, dateTime, useStore } from '../store';
 import type { Post, Thread } from '../types';
+import { rememberVisit } from '../discussionVisits';
 import { useUnsavedChanges } from '../useUnsavedChanges';
 import './Thread.css';
 
@@ -34,7 +35,10 @@ export function ThreadPage() {
 }
 
 function ThreadView({ t }: { t: Thread }) {
-  const { film, addPost } = useStore();
+  const { film, addPost, lastPost, me } = useStore();
+  // Snapshot on opening only. A background refresh is not another visit.
+  const [openedAt] = useState(() => lastPost(t));
+  useEffect(() => { rememberVisit(me.id, t.id, openedAt); }, [me.id, t.id, openedAt]);
   const { search, key } = useLocation();
   const [targetId, setTargetId] = useState<string>();
   const [newestFirst, setNewestFirst] = useState(false);

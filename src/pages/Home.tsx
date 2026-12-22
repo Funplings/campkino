@@ -1,6 +1,8 @@
 import { Pager, SegmentedControl, Select } from '@tangible/ui';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { LinkButton, FilmLinks, MemberLink, ThreadLink, useDetails, useTitle } from '../components';
+import { newReplies, readVisits } from '../discussionVisits';
 import { searchThreads } from '../search';
 import { ago, dateTime, useStore } from '../store';
 import { usePhone } from '../usePhone';
@@ -9,7 +11,13 @@ import { posterUrl } from '../tmdb';
 import './Home.css';
 
 export function Home() {
-  const { data, nameOf, film, trending } = useStore();
+  const { data, me, nameOf, film, trending } = useStore();
+  const [visits, setVisits] = useState(() => readVisits(me.id));
+  useEffect(() => {
+    const sync = () => setVisits(readVisits(me.id));
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [me.id]);
   const phone = usePhone();
   const [params, setParams] = useSearchParams();
   const query = params.get('q')?.trim() ?? '';
@@ -90,6 +98,7 @@ export function Home() {
           {visible.map(({ thread, latest, matchingReply }) => {
             const movie = film(thread.filmIds[0]);
             const replies = thread.posts.length - 1;
+            const fresh = newReplies(thread, me.id, visits.get(thread.id));
             const timestamp = <time dateTime={new Date(latest.at).toISOString()} title={dateTime(latest.at)}>{ago(latest.at, phone && replies > 0)}</time>;
             return (
               <li key={thread.id}>
@@ -114,7 +123,15 @@ export function Home() {
                     )}
                   </div>
                 </div>
-                <span className="meta">{replies ? `${replies} ${replies === 1 ? 'reply' : 'replies'}` : <strong>Reply first</strong>}</span>
+                <div className="meta home-count">
+                  {replies ? `${replies} ${replies === 1 ? 'reply' : 'replies'}` : <strong>Reply first</strong>}
+                  {fresh.length > 0 && (
+                    <Link to={`/discussion/${thread.id}?reply=${encodeURIComponent(fresh[0].id)}`}
+                      title="Jump to the first reply since you last opened this discussion">
+                      {fresh.length} new<span className="tui-visually-hidden"> {fresh.length === 1 ? 'reply' : 'replies'} since your last visit</span>
+                    </Link>
+                  )}
+                </div>
                 <div className="meta home-latest">
                   {replies > 0 ? (
                     <Link to={`/discussion/${thread.id}?reply=${encodeURIComponent(latest.id)}`}
