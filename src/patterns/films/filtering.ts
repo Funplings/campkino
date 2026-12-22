@@ -68,11 +68,15 @@ export function filterFilms(
   values: FilmFilterValues,
   hasSeen?: (film: ListedFilm) => boolean,
 ) {
-  const q = query.trim().toLowerCase();
+  // Match the film service's title + year syntax locally, including while
+  // the service is unavailable. Also keep literal titles like Blade Runner 2049.
+  const q = query.trim().replace(/\s+/g, ' ').toLowerCase();
+  const [, title, year] = q.match(/^(.+?)\s+\(?((?:18|19|20)\d\d)\)?$/) ?? [];
   const length = LENGTHS.find((item) => item.value === values.length);
   return films.filter(
     (film) =>
-      (!q || film.title.toLowerCase().includes(q)) &&
+      (!q || film.title.toLowerCase().includes(q) ||
+        (film.year === Number(year) && film.title.toLowerCase().includes(title))) &&
       values.genres.every((genre) => film.genres?.includes(genre)) &&
       (values.decade === undefined || decadeOf(film.year) === values.decade) &&
       (values.score === undefined || (film.score !== undefined && film.score.average >= values.score)) &&

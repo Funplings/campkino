@@ -1,7 +1,8 @@
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { useAllDetails, useTitle } from '../components';
-import FilmListing, { type ListedFilm } from '../patterns/films/FilmListing';
+import FilmListing, { type ListingView, type ListedFilm } from '../patterns/films/FilmListing';
 import { useStore } from '../store';
 import { posterUrl } from '../tmdb';
 
@@ -14,7 +15,12 @@ export function Films() {
   useTitle('Films');
   const [params] = useSearchParams();
   const person = params.get('person') ?? undefined;
-  const { data } = useStore();
+  const { data, me } = useStore();
+  // Keep Back navigation local to this visit. The query cache expires inactive
+  // entries and is cleared on sign-out, unlike search terms saved in the URL.
+  const cache = useQueryClient();
+  const { key } = useLocation();
+  const viewKey = ['filmListing', me.id, key, person];
   useAllDetails(useMemo(() => data.films.map((f) => f.id), [data.films]));
 
   const films = useMemo(() => {
@@ -47,5 +53,9 @@ export function Films() {
   const seen = useMemo(() => new Set(data.logs.map((l) => l.filmId)), [data.logs]);
   const hasSeen = useCallback((f: ListedFilm) => seen.has(f.id), [seen]);
 
-  return <FilmListing key={person} defaultPerson={person} films={films} hasSeen={hasSeen} />;
+  return (
+    <FilmListing key={key} defaultPerson={person} films={films} hasSeen={hasSeen}
+      initialView={cache.getQueryData<ListingView>(viewKey)}
+      onOpen={view => cache.setQueryData(viewKey, view)} />
+  );
 }

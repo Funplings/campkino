@@ -4,6 +4,7 @@ import './FilmCard.css';
 
 export interface FilmCardProps {
   film: Film;
+  onOpen?: () => void;
   /**
    * `poster` for a grid: the poster with the title under it. `row` for lists
    * and search results: a small poster beside the title.
@@ -26,7 +27,7 @@ const COUNT = new Intl.NumberFormat('en');
  * - The score is the plain average of members' ratings. Screen readers get
  *   "out of 10" and the number of ratings; a film nobody has rated says so.
  */
-export default function FilmCard({ film, layout = 'poster' }: FilmCardProps) {
+export default function FilmCard({ film, onOpen, layout = 'poster' }: FilmCardProps) {
   return (
     <div className="film-card" data-layout={layout}>
       <span className="film-card__poster">
@@ -37,7 +38,7 @@ export default function FilmCard({ film, layout = 'poster' }: FilmCardProps) {
         )}
       </span>
       <span className="film-card__body">
-        <a className="film-card__title" href={film.href}>
+        <a className="film-card__title" href={film.href} onClick={onOpen}>
           {film.title}
         </a>
         <span className="film-card__facts">

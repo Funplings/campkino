@@ -17,17 +17,25 @@ import './FilmListing.css';
 
 export type { ListedFilm };
 
+export interface ListingView {
+  query: string;
+  values: FilmFilterValues;
+  sort: FilmSort;
+  pages: number;
+  scrollY: number;
+  filmKey: string;
+}
+
+// A TMDB result gets a new local id when someone opens it for the first time.
+const filmKey = (film: ListedFilm) => film.tmdbId ? `tmdb:${film.tmdbId}` : film.id;
+
 export interface FilmListingProps {
   /** Local films in most discussed order */
   films: ListedFilm[];
   /** Enables the “Not seen by me” filter for members. */
   hasSeen?: (film: ListedFilm) => boolean;
-  /**
-   * What the search field starts with: for arriving from somewhere that
-   * already has the words, such as a "See all films matching…" row in the
-   * site's own search.
-   */
-  defaultQuery?: string;
+  initialView?: ListingView;
+  onOpen: (view: ListingView) => void;
   defaultPerson?: string;
 }
 
@@ -59,15 +67,26 @@ const PAGE = 24;
  *
  * Merge filtered local films with pages from TMDB.
  */
-export default function FilmListing({ films, hasSeen, defaultQuery = '', defaultPerson }: FilmListingProps) {
-  const [query, setQuery] = useState(defaultQuery);
-  const [values, setValues] = useState<FilmFilterValues>({ ...NO_FILTERS, person: defaultPerson });
-  const [sort, setSort] = useState<FilmSort>('popular');
-  const [pages, setPages] = useState(1);
+export default function FilmListing({ films, hasSeen, initialView, onOpen, defaultPerson }: FilmListingProps) {
+  const [query, setQuery] = useState(initialView?.query ?? '');
+  const [values, setValues] = useState<FilmFilterValues>(initialView?.values ?? { ...NO_FILTERS, person: defaultPerson });
+  const [sort, setSort] = useState<FilmSort>(initialView?.sort ?? 'popular');
+  const [pages, setPages] = useState(initialView?.pages ?? 1);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const wide = useMediaQuery('(min-width: 1024px)');
   const filtersButton = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  // Restore after the app's route-level scroll reset, once on returning.
+  useEffect(() => {
+    if (!initialView) return;
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo(0, initialView.scrollY);
+      const link = root.current?.querySelector<HTMLElement>(`[data-film="${CSS.escape(initialView.filmKey)}"] a`);
+      link?.focus({ preventScroll: true });
+      link?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   // Where focus goes once the page has redrawn: see the note above
   const [focus, setFocus] = useState<{ to: 'count' | 'drawer' } | { to: 'chip' | 'card'; index: number }>();
   const titleId = useId();
@@ -282,8 +301,10 @@ export default function FilmListing({ films, hasSeen, defaultQuery = '', default
           ) : (
             <ul className="film-listing__grid" role="list" aria-labelledby={titleId}>
               {shown.map((film) => (
-                <li key={film.id}>
-                  <FilmCard film={film} />
+                <li key={film.id} data-film={filmKey(film)}>
+                  <FilmCard film={film} onOpen={() => onOpen({
+                    query, values, sort, pages, scrollY: window.scrollY, filmKey: filmKey(film),
+                  })} />
                 </li>
               ))}
             </ul>
