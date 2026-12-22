@@ -198,7 +198,7 @@ function SignIn({ code }: { code?: string }) {
   return (
     <Page title={titles[mode]} footer={!login ? back : allowed ?
       <Button variant="link" theme="primary" label="Create an account" disabled={busy || leaving} focusableWhenDisabled onClick={() => switchMode('signup')} />
-      : allowed === false ? 'New to Camp Kino? Open your invite link to join.' : null}>
+      : allowed === false ? 'Camp Kino is currently invite only.' : null}>
       {LOCAL_DB && login && <Button label="Sign in as test Guest" onClick={signInGuest} disabled={busy} focusableWhenDisabled />}
       {signup && <p className="light">We’ll email you a link to verify your address. Then you can choose a name and password.</p>}
       {forgot && <p className="light">Enter your email to set a new password. You can also use this to set your first password.</p>}
