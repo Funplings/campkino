@@ -56,7 +56,6 @@
   .home-summary { grid-column: 2 / -1; }
   .home-threads li > .meta { text-align: left; }
   .home-latest time { display: inline; }
-  .home-filters + :is(.home-threads, .empty) { margin-top: 12px; }
   .home-topic { font: 700 16px/1.4 var(--font-body); }
   .home-threads .meta { font-size: 12px; }
 }
@@ -65,7 +64,7 @@
 .home-page .discussion-pager { margin-bottom: 12px; }
 .home-filters > :last-child { width: auto; }
 @media (max-width: 767px) {
-  .home-filters { gap: 6px; margin-block: 12px 0; }
+  .home-filters { gap: 6px; margin-block: 12px 6px; }
   .home-page .home-filters .tui-segmented { width: auto; }
   .home-page .home-filters .tui-segmented__item { flex: none; padding-inline: 8px; }
   .home-page .discussion-pager { margin-bottom: 0; }

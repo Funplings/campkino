@@ -107,16 +107,37 @@ export function CategoryChip({ category }: { category: Thread['category'] }) {
 
 const discussionTabs = { all: 'All', serious: 'Serious', casual: 'Casual' };
 
-export function DiscussionSections({ threads, name, start }: { threads: Thread[]; name: string; start?: string }) {
-  const [params, setParams] = useSearchParams();
+export function discussionFilter(params: URLSearchParams) {
   const category = params.get('category');
-  const active = category === 'serious' || category === 'casual' ? category : 'all';
+  return category === 'serious' || category === 'casual' ? category : 'all';
+}
+
+export function DiscussionTabs({ label, children }: { label: string; children: ReactNode }) {
+  const [params, setParams] = useSearchParams();
+  const active = discussionFilter(params);
   const select = (value: string) => {
     const next = new URLSearchParams(params);
     if (value === 'all') next.delete('category');
     else next.set('category', value);
+    next.delete('page');
     setParams(next, { replace: true, preventScrollReset: true });
   };
+  return (
+    <Tabs variant="underline" value={active} onValueChange={select}>
+      <Tabs.List aria-label={label}>
+        {Object.entries(discussionTabs).map(([value, title]) =>
+          <Tabs.Tab key={value} value={value}>{title}</Tabs.Tab>)}
+      </Tabs.List>
+      {Object.keys(discussionTabs).map(value => (
+        <Tabs.Panel key={value} value={value}>{active === value && children}</Tabs.Panel>
+      ))}
+    </Tabs>
+  );
+}
+
+export function DiscussionSections({ threads, name, start }: { threads: Thread[]; name: string; start?: string }) {
+  const [params] = useSearchParams();
+  const active = discussionFilter(params);
   return (
     <section className="stack-sm">
       {start && <div className="title-row">
@@ -124,21 +145,13 @@ export function DiscussionSections({ threads, name, start }: { threads: Thread[]
         <LinkButton to={active === 'all' ? start : `${start}&category=${active}`}
           label="Start a discussion" size="sm" variant="outline" />
       </div>}
-      <Tabs variant="underline" value={active} onValueChange={select}>
-        <Tabs.List aria-label={`Discussions about ${name}`}>
-          {Object.entries(discussionTabs).map(([value, label]) =>
-            <Tabs.Tab key={value} value={value}>{label}</Tabs.Tab>)}
-        </Tabs.List>
-        {Object.entries(discussionTabs).map(([value, label]) => (
-          <Tabs.Panel key={value} value={value}>
-            {active === value && <div className="stack-sm">
-              <ThreadTable threads={value === 'all' ? threads : threads.filter(t => t.category === value)}
-                films={false} paginate label={`${label} discussions about ${name}`}
-                empty={value === 'all' ? 'No discussions yet.' : `No ${value} discussions yet.`} />
-            </div>}
-          </Tabs.Panel>
-        ))}
-      </Tabs>
+      <DiscussionTabs label={`Discussions about ${name}`}>
+        <div className="stack-sm">
+          <ThreadTable threads={active === 'all' ? threads : threads.filter(t => t.category === active)}
+            films={false} paginate label={`${discussionTabs[active]} discussions about ${name}`}
+            empty={active === 'all' ? 'No discussions yet.' : `No ${active} discussions yet.`} />
+        </div>
+      </DiscussionTabs>
     </section>
   );
 }
