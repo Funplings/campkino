@@ -1,6 +1,6 @@
 import { Avatar, Button, Card, Dropdown, IconButton, Textarea, useToast } from '@tangible/ui';
 import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type SetStateAction } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigationType, useParams } from 'react-router-dom';
 import { FilmLinks, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
 import { ago, dateTime, useStore } from '../store';
 import type { Post, Thread } from '../types';
@@ -40,6 +40,7 @@ function ThreadView({ t }: { t: Thread }) {
   const [openedAt] = useState(() => lastPost(t));
   useEffect(() => { rememberVisit(me.id, t.id, openedAt); }, [me.id, t.id, openedAt]);
   const { search, key } = useLocation();
+  const navigation = useNavigationType();
   const [targetId, setTargetId] = useState<string>();
   const [newestFirst, setNewestFirst] = useState(false);
   const [drafts, setDrafts] = useState(0);
@@ -49,8 +50,11 @@ function ThreadView({ t }: { t: Thread }) {
   useDetails(t.filmIds);
 
   useEffect(() => {
-    setTargetId(new URLSearchParams(search).get('reply') || undefined);
-  }, [search, key]);
+    // Honor Back/Forward after the reader scrolled away from the linked reply.
+    // A freshly opened permalink has the initial history key and no saved scroll.
+    const returning = navigation === 'POP' && (key !== 'default' || window.scrollY > 0);
+    setTargetId(returning ? undefined : new URLSearchParams(search).get('reply') || undefined);
+  }, [search, key, navigation]);
 
   // Let the route reset its scroll position and collapsed parents reopen first.
   useEffect(() => {

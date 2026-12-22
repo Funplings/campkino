@@ -22,7 +22,6 @@ export interface ListingView {
   values: FilmFilterValues;
   sort: FilmSort;
   pages: number;
-  scrollY: number;
   filmKey: string;
 }
 
@@ -76,11 +75,10 @@ export default function FilmListing({ films, hasSeen, initialView, onOpen, defau
   const wide = useMediaQuery('(min-width: 1024px)');
   const filtersButton = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  // Restore after the app's route-level scroll reset, once on returning.
+  // Restore keyboard focus after the router restores this history entry’s scroll position.
   useEffect(() => {
     if (!initialView) return;
     const frame = requestAnimationFrame(() => {
-      window.scrollTo(0, initialView.scrollY);
       const link = root.current?.querySelector<HTMLElement>(`[data-film="${CSS.escape(initialView.filmKey)}"] a`);
       link?.focus({ preventScroll: true });
       link?.scrollIntoView({ block: 'nearest' });
@@ -303,7 +301,7 @@ export default function FilmListing({ films, hasSeen, initialView, onOpen, defau
               {shown.map((film) => (
                 <li key={film.id} data-film={filmKey(film)}>
                   <FilmCard film={film} onOpen={() => onOpen({
-                    query, values, sort, pages, scrollY: window.scrollY, filmKey: filmKey(film),
+                    query, values, sort, pages, filmKey: filmKey(film),
                   })} />
                 </li>
               ))}
