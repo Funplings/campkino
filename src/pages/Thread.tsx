@@ -1,10 +1,14 @@
 import { Avatar, Button, Card, Dropdown, IconButton, Textarea, useToast } from '@tangible/ui';
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type SetStateAction } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { FilmLinks, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
 import { ago, useStore } from '../store';
 import type { Post, Thread } from '../types';
+import { useUnsavedChanges } from '../useUnsavedChanges';
 import './Thread.css';
+
+// Count dirty composers without sending draft text up the tree on each keystroke.
+const DraftCount = createContext<Dispatch<SetStateAction<number>>>(() => {});
 
 /** `to` is the post that this answers, when the layout does not show it. */
 type Reply = { post: Post; to?: Post; replies: Reply[] };
@@ -34,6 +38,9 @@ function ThreadView({ t }: { t: Thread }) {
   const { search, key } = useLocation();
   const [targetId, setTargetId] = useState<string>();
   const [newestFirst, setNewestFirst] = useState(false);
+  const [drafts, setDrafts] = useState(0);
+  const { warning } = useUnsavedChanges(drafts > 0, 'Leaving now will discard your unfinished replies.', true);
+  const composer = useRef<HTMLDivElement>(null);
   useTitle(t.title);
   useDetails(t.filmIds);
 
@@ -61,28 +68,34 @@ function ThreadView({ t }: { t: Thread }) {
       <nav className="crumbs" aria-label="Where you are">
         <Link to="/">← Discussions</Link> / <FilmLinks ids={t.filmIds} />
       </nav>
-      <Card as="div" variant="elevated" className="thread">
-        <article className="thread__part stack-sm" id={`post-${opener.id}`}>
-          <div className="film-head thread-head">
-            <div className="thread-head__posters">
-              {t.filmIds.map((id) => {
-                const f = film(id);
-                return f?.poster && <Link key={id} to={`/film/${id}`}><Poster film={f} /></Link>;
-              })}
+      {warning}
+      <DraftCount value={setDrafts}>
+        <Card as="div" variant="elevated" className="thread">
+          <article className="thread__part stack-sm" id={`post-${opener.id}`}>
+            <div className="film-head thread-head">
+              <div className="thread-head__posters">
+                {t.filmIds.map((id) => {
+                  const f = film(id);
+                  return f?.poster && <Link key={id} to={`/film/${id}`}><Poster film={f} /></Link>;
+                })}
+              </div>
+              <div className="stack-sm">
+                <div className="meta">{ago(opener.at)}</div>
+                <h1 className="h1">{t.title}</h1>
+                <div><MemberLink id={opener.authorId} avatar /></div>
+              </div>
             </div>
-            <div className="stack-sm">
-              <div className="meta">{ago(opener.at)}</div>
-              <h1 className="h1">{t.title}</h1>
-              <div><MemberLink id={opener.authorId} avatar /></div>
-            </div>
-          </div>
-          <p className="prose">{opener.body}</p>
-        </article>
+            <p className="prose">{opener.body}</p>
+            {count > 0 && (
+              <div>
+                <Button variant="link" size="sm" theme="secondary" className="reply__button" label="Reply"
+                  leftIconName="undo" aria-label="Reply to discussion"
+                  onClick={() => composer.current?.querySelector('textarea')?.focus()} />
+              </div>
+            )}
+          </article>
 
-        <div className="thread__part"><Composer onSend={send()} /></div>
-
-        {count > 0 && (
-          <>
+          {count > 0 && (
             <section className="thread__part stack" aria-label="Replies">
               <div className="title-row meta">
                 <span>{count} {count === 1 ? 'reply' : 'replies'}</span>
@@ -98,10 +111,10 @@ function ThreadView({ t }: { t: Thread }) {
               </div>
               {(newestFirst ? [...replies].reverse() : replies).map((r) => <ReplyView key={r.post.id} reply={r} starter={opener.authorId} targetId={targetId} send={send} />)}
             </section>
-            <div className="thread__part"><Composer onSend={send()} /></div>
-          </>
-        )}
-      </Card>
+          )}
+          <div ref={composer} className="thread__part"><Composer onSend={send()} /></div>
+        </Card>
+      </DraftCount>
     </div>
   );
 }
@@ -188,6 +201,13 @@ function Composer({ label = 'Reply', focus = false, onSend }: { label?: string; 
   const { me } = useStore();
   const { busy, act } = useAct('Your reply was not posted. Try again.');
   const [body, setBody] = useState('');
+  const setDrafts = useContext(DraftCount);
+  const dirty = !!body.trim();
+  useEffect(() => {
+    if (!dirty) return;
+    setDrafts(n => n + 1);
+    return () => setDrafts(n => n - 1);
+  }, [dirty, setDrafts]);
   const [box, setBox] = useState<HTMLTextAreaElement | null>(null);
   useEffect(() => { if (focus) box?.focus(); }, [focus, box]);
 
@@ -200,7 +220,7 @@ function Composer({ label = 'Reply', focus = false, onSend }: { label?: string; 
       <Avatar name={me.name} size="sm" decorative />
       <div className="stack-xs">
         <Textarea
-          ref={setBox} readOnly={busy} rows={2} autoResize aria-label={label} value={body} onChange={(e) => setBody(e.target.value)}
+          ref={setBox} readOnly={busy} rows={2} autoResize placeholder="Write a reply…" aria-label={label} value={body} onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(e); }}
         />
         <IconButton type="submit" icon="send-solid" label="Post reply" size="sm" theme="primary" variant="solid" shape="circle" disabled={!body.trim()} loading={busy} />
