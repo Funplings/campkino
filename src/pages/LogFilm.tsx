@@ -32,6 +32,7 @@ function LogForm({ film, editing }: { film: Film; editing?: Log }) {
   const { busy, act } = useAct();
   useDetails([film.id]);
 
+  const [viewingId] = useState(() => editing?.id ?? crypto.randomUUID());
   const [date, setDate] = useState(editing?.date ?? today());
   const [note, setNote] = useState(editing?.note ?? '');
   const [tags, setTags] = useState(editing?.tags ?? []);
@@ -44,10 +45,12 @@ function LogForm({ film, editing }: { film: Film; editing?: Log }) {
     if (busy || !validFilm) return;
     void act(async () => {
       await saveLog(
-        { id: editing?.id, filmId: film.id, date, note, tags: cleanTags([...tags, tagText]) },
+        { id: viewingId, filmId: film.id, date, note, tags: cleanTags([...tags, tagText]) },
         rating === undefined && editing ? undefined : rating || null,
       );
-      navigate(editing ? `/film/${film.id}` : `/film/${film.id}/talk`, { replace: true });
+      navigate(editing ? `/film/${film.id}?logs=1` : `/film/${film.id}/talk`, {
+        replace: true, state: { viewingId },
+      });
     });
   };
 
