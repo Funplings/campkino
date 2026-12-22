@@ -2,7 +2,7 @@ import { Avatar, Button, Card, Dropdown, IconButton, Textarea, useToast } from '
 import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type SetStateAction } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { FilmLinks, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
-import { ago, useStore } from '../store';
+import { ago, dateTime, useStore } from '../store';
 import type { Post, Thread } from '../types';
 import { useUnsavedChanges } from '../useUnsavedChanges';
 import './Thread.css';
@@ -72,7 +72,7 @@ function ThreadView({ t }: { t: Thread }) {
       <DraftCount value={setDrafts}>
         <Card as="div" variant="elevated" className="thread">
           <article className="thread__part stack-sm" id={`post-${opener.id}`}>
-            <div className="film-head thread-head">
+            <div className="thread-head">
               <div className="thread-head__posters">
                 {t.filmIds.map((id) => {
                   const f = film(id);
@@ -80,9 +80,11 @@ function ThreadView({ t }: { t: Thread }) {
                 })}
               </div>
               <div className="stack-sm">
-                <div className="meta">{ago(opener.at)}</div>
                 <h1 className="h1">{t.title}</h1>
-                <div><MemberLink id={opener.authorId} avatar /></div>
+                <div className="thread-head__byline">
+                  <MemberLink id={opener.authorId} avatar />
+                  <time className="meta" dateTime={new Date(opener.at).toISOString()} title={dateTime(opener.at)}>{ago(opener.at)}</time>
+                </div>
               </div>
             </div>
             <p className="prose">{opener.body}</p>

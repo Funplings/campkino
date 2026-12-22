@@ -1,3 +1,14 @@
+.discussion-page { --text-small: 13px; }
+.thread-head { display: flex; align-items: start; gap: clamp(12px, 2vw, 20px); }
+.thread-head .h1 { font-size: clamp(18px, 3vw, 24px); font-weight: 600; overflow-wrap: anywhere; }
+.thread-head__posters { display: flex; flex-wrap: wrap; gap: 6px; flex: none; max-width: 32%; }
+.thread-head__posters:empty { display: none; }
+.thread-head .poster { display: block; width: clamp(54px, 15vw, 76px); height: auto; aspect-ratio: 2/3; object-fit: cover; }
+.thread-head__byline { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; }
+.thread .member-link { font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.thread .prose { font-size: 16px; line-height: 1.55; }
+.thread > article .prose { margin-top: 6px; }
+
 /* Leave room above a linked reply for the sticky site header and breadcrumbs. */
 .reply article { scroll-margin-block-start: calc(var(--page-sticky-top, 0px) + 5rem); }
 .post__head .reply__link { margin-inline-start: auto; }
@@ -5,7 +16,7 @@
 @media (max-width: 767px) {
   /* Keep the author, OP label and copy action together as the thread gets narrower. */
   .post__head { row-gap: 0; }
-  .post__head .member-link { min-width: 0; overflow-wrap: anywhere; }
+  .thread .prose { font-size: 15px; }
   .post__head > span.meta { order: 1; flex-basis: 100%; }
   .post__head > .op { flex: none; }
   .reply .composer { grid-template-columns: minmax(0, 1fr); }
