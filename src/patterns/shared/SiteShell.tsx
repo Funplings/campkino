@@ -32,6 +32,12 @@ export default function SiteShell({ account, children }: Props) {
   const [query, setQuery] = useState('');
   const q = query.trim();
   const main = useRef<HTMLElement>(null);
+  // A new page removes the link that opened it: focus goes to the content,
+  // not back to the top of the document. Left alone when something still has it.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.isConnected) main.current?.focus({ preventScroll: true });
+  }, [pathname]);
   const [term, setTerm] = useState('');
   const keyword = new URLSearchParams(search).get('q') ?? '';
   useEffect(() => { setTerm(keyword); }, [keyword, pathname]);
@@ -70,7 +76,7 @@ export default function SiteShell({ account, children }: Props) {
             <IconButton data-site-search icon="search" label="Search discussions" aria-haspopup="dialog"
               aria-current={searching ? 'page' : undefined} size="md" variant="ghost" theme="neutral"
               onClick={() => changeSearch(true)} />
-          ) : sections.filter(section => section.href !== '#/').map(sectionLink)}
+          ) : <nav className="site-shell__nav" aria-label="Main">{sections.filter(section => section.href !== '#/').map(sectionLink)}</nav>}
           {account(
             <Button variant="ghost" className="site-shell__account" aria-label={`Your account, ${me.name}`}>
               <Avatar name={me.name} size="sm" decorative />

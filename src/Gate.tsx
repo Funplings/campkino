@@ -1,7 +1,7 @@
 import { Button, Field, PasswordInput, TextInput } from '@tangible/ui';
 import type { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTitle } from './components';
 import { forgetInviteCode, inviteCode, keepInviteCode } from './invite';
 import { EMAIL, nameTaken } from './pages/Account';
@@ -61,12 +61,20 @@ export function Gate({ children }: { children: ReactNode }) {
 
 function Page({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
   useTitle(title);
+  // A new view (sign in → forgot password → sent) removes the link that was
+  // pressed, so its heading takes focus. Not on first load.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    if (shown.current !== null && shown.current !== title) heading.current?.focus();
+    shown.current = title;
+  }, [title]);
   return (
     <main className="auth-layout">
       <div className="auth-column stack">
         <div className="brand">{NAME}</div>
         <section className="auth-card stack">
-          <h1 className="h1">{title}</h1>
+          <h1 className="h1" ref={heading} tabIndex={-1}>{title}</h1>
           {children}
         </section>
         {footer && <div className="auth-footer">{footer}</div>}
@@ -160,7 +168,7 @@ function SignIn() {
     }
   };
 
-  const back = <button type="button" disabled={busy || leaving} onClick={() => switchMode('login')}>Back to sign in</button>;
+  const back = <Button variant="link" theme="primary" label="Back to sign in" disabled={busy || leaving} focusableWhenDisabled onClick={() => switchMode('login')} />;
   if (sent) return (
     <Page title={forgot ? 'Check your email' : 'Finish signing up'} footer={back}>
       {forgot ? (
@@ -178,11 +186,10 @@ function SignIn() {
   return (
     <Page title={titles[mode]} footer={forgot ? back : <>
       {login ? 'New to Camp Kino? ' : 'Already have an account? '}
-      <button type="button" disabled={busy || leaving} onClick={() => switchMode(login ? 'signup' : 'login')}>
-        {login ? 'Create an account' : 'Sign in'}
-      </button>
+      <Button variant="link" theme="primary" label={login ? 'Create an account' : 'Sign in'} disabled={busy || leaving} focusableWhenDisabled
+        onClick={() => switchMode(login ? 'signup' : 'login')} />
     </>}>
-      {LOCAL_DB && login && <Button label="Sign in as test Guest" onClick={signInGuest} disabled={busy} />}
+      {LOCAL_DB && login && <Button label="Sign in as test Guest" onClick={signInGuest} disabled={busy} focusableWhenDisabled />}
       {mode === 'signup' && <p className="light">{inviteCode() ? 'You’ve been invited to join Camp Kino.' : 'Camp Kino is invite-only. Use your invited email address or open your invite link.'}</p>}
       {forgot && <p className="light">Enter your email to set a new password. You can also use this to set your first password.</p>}
       <form className="auth-form" key={mode} onSubmit={submit} noValidate>
@@ -195,13 +202,13 @@ function SignIn() {
           <Field.Control><PasswordInput name="password" purpose={login ? 'current' : 'new'} aria-required="true" value={password} onChange={e => { setPassword(e.target.value); setError(''); }} /></Field.Control>
           {!login && <Field.HelperText>Use at least 8 characters.</Field.HelperText>}
         </Field>}
-        {login && <button type="button" className="auth-forgot" disabled={busy || leaving} onClick={() => switchMode('forgot')}>Forgot password?</button>}
+        {login && <Button variant="link" theme="primary" size="sm" className="auth-forgot" label="Forgot password?" disabled={busy || leaving} focusableWhenDisabled onClick={() => switchMode('forgot')} />}
         {error && <p role="alert" className="notice">{error}</p>}
         <Button type="submit" theme="primary" label={forgot ? 'Send reset link' : titles[mode]} loading={busy} disabled={leaving} />
       </form>
       {google && !forgot && <>
         <p className="or" aria-hidden="true">or</p>
-        <Button variant="outline" label="Continue with Google" disabled={busy} loading={leaving} onClick={() => void withGoogle()} />
+        <Button variant="outline" label="Continue with Google" disabled={busy} focusableWhenDisabled loading={leaving} onClick={() => void withGoogle()} />
       </>}
     </Page>
   );
@@ -226,7 +233,7 @@ function NewPassword({ onSaved }: { onSaved: () => void }) {
     }
   };
   return (
-    <Page title="Set a new password" footer={<button type="button" onClick={() => void supabase.auth.signOut({ scope: 'local' })}>Sign out</button>}>
+    <Page title="Set a new password" footer={<Button variant="link" theme="primary" label="Sign out" onClick={() => void supabase.auth.signOut({ scope: 'local' })} />}>
       <form className="auth-form" onSubmit={save}>
         <Field>
           <Field.Label>New password</Field.Label>

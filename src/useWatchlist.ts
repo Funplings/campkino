@@ -68,7 +68,7 @@ export function useWatchlist() {
       }
     },
     onSuccess: () => cache.invalidateQueries({ queryKey }),
-    onError: () => toast({ theme: 'danger', title: 'Could not update your watchlist. Try again.' }),
+    onError: () => toast({ stripe: true, theme: 'danger', title: 'Could not update your watchlist. Try again.' }),
   });
   return { saved, toggle: change.mutate, busy: query.isPending || change.isPending,
     failed: query.isError, retry: () => void query.refetch() };

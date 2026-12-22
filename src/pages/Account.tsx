@@ -1,38 +1,42 @@
-import { Button, Field, Textarea, TextInput, useToast } from '@tangible/ui';
+import { Button, Field, Modal, Textarea, TextInput, useToast } from '@tangible/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useUnsavedChanges } from '../useUnsavedChanges';
-import { useAct, useDetails, useFilmOptions, useTitle } from '../components';
+import { focusFirstInvalid, useAct, useDetails, useFilmOptions, useFocusRescue, useTitle } from '../components';
 import { FavoritePosters } from './FavoritePosters';
 import { useStore } from '../store';
 import { forgetInviteCode } from '../invite';
 import { must, supabase } from '../supabase';
 
 export const EMAIL = /^\S+@\S+\.\S+$/;
+
+/** After a row's Remove: the Remove in the row that took its place, the one before it, else the heading. */
+const afterRow = (list: RefObject<HTMLUListElement | null>, index: number, heading: RefObject<HTMLHeadingElement | null>) => () => {
+  const removeIn = (row?: Element) => row?.querySelector('button:last-of-type');
+  const rows = [...list.current?.children ?? []];
+  return [removeIn(rows[index]), removeIn(rows[index - 1]), heading.current];
+};
 /** The database refuses a second member with the same name. */
 export const nameTaken = (e: unknown) => (e as { code?: string })?.code === '23505';
 
 function FavoriteDialog({ current, onPick, onCancel }: {
   current: string | null; onPick: (id: string | null) => void; onCancel: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const { filmName } = useStore();
+  const open = useRef(true);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const { options, choose, status } = useFilmOptions(query.trim());
-  useEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
+  useEffect(() => () => { open.current = false; }, []);
 
   const select = async (id: string) => {
+    if (busy) return;
     setBusy(true);
     try {
       const chosen = await choose(id);
-      if (dialog.current?.open) onPick(chosen);
+      if (open.current) onPick(chosen);
     } catch {
       setFailed(true);
       setBusy(false);
@@ -40,27 +44,28 @@ function FavoriteDialog({ current, onPick, onCancel }: {
   };
 
   return (
-    <dialog className="site-dialog" ref={dialog} aria-labelledby="favorite-title" onCancel={onCancel}>
-      <div className="stack-sm">
-        <h2 id="favorite-title">Choose film</h2>
+    <Modal open onClose={onCancel} size="sm" aria-labelledby="favorite-title">
+      <Modal.Head><h2 id="favorite-title" className="modal-title">Choose film</h2></Modal.Head>
+      <Modal.Body className="stack-sm">
         {current && <p>{filmName(current)}</p>}
-        <TextInput type="search" aria-label="Search for a film" placeholder="Search for a film"
+        <TextInput type="search" className="favorite-search" aria-label="Search for a film" placeholder="Search for a film"
           value={query} onChange={e => { setQuery(e.target.value); setFailed(false); }} />
         {failed && <p role="alert">Could not add this film. Try again.</p>}
         {query.trim() && <div className="favorite-results" key={query}>
           {options.map(option => (
-            <button type="button" key={option.id} disabled={busy} onClick={() => void select(option.id)}>
+            // aria-disabled, not disabled: the pressed button keeps focus while the film is added
+            <button type="button" key={option.id} aria-disabled={busy || undefined} onClick={() => void select(option.id)}>
               {option.label}
             </button>
           ))}
           {status && <p role="status">{status}</p>}
         </div>}
-        <div className="row">
-          {current && <Button type="button" variant="ghost" label="Remove film" disabled={busy} onClick={() => onPick(null)} />}
-          <Button type="button" variant="outline" label="Cancel" onClick={onCancel} />
-        </div>
-      </div>
-    </dialog>
+      </Modal.Body>
+      <Modal.Foot>
+        <Button type="button" variant="outline" label="Cancel" onClick={onCancel} />
+        {current && <Button type="button" variant="ghost" label="Remove film" disabled={busy} focusableWhenDisabled onClick={() => onPick(null)} />}
+      </Modal.Foot>
+    </Modal>
   );
 }
 
@@ -100,7 +105,7 @@ export function Profile() {
         </section>
         <div className="row">
           <Button type="submit" theme="primary" label="Save" loading={busy} />
-          <Button type="button" onClick={() => navigate(`/member/${me.id}`)} label="Cancel" variant="ghost" disabled={busy} />
+          <Button type="button" onClick={() => navigate(`/member/${me.id}`)} label="Cancel" variant="ghost" disabled={busy} focusableWhenDisabled />
         </div>
       </form>
       {warning}
@@ -168,9 +173,9 @@ export function Invites() {
   const copy = async (code: string) => {
     try {
       await navigator.clipboard.writeText(inviteUrl(code));
-      toast({ theme: 'success', title: 'Link copied' });
+      toast({ stripe: true, theme: 'success', title: 'Link copied' });
     } catch {
-      toast({ theme: 'danger', title: 'The link was not copied. Select it and copy it.' });
+      toast({ stripe: true, theme: 'danger', title: 'The link was not copied. Select it and copy it.' });
     }
   };
   const remove = (code: string) => act(async () => {
@@ -178,29 +183,34 @@ export function Invites() {
     await reload();
   });
 
+  const rescue = useFocusRescue();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const rows = useRef<HTMLUListElement>(null);
+
   return (
     <div className="stack form">
-      <h1 className="h1">Invite friends</h1>
+      <h1 className="h1" ref={heading}>Invite friends</h1>
       <section className="stack-sm">
         <p>Each link lets one person join. A link stops working after 30 days.</p>
         <p className="meta">{me.owner ? 'You can make as many links as you want.' : left === 1 ? 'You can make 1 more link.' : `You can make ${left} more links.`}</p>
         <div className="row">
-          <Button theme="primary" label="Make a link" loading={busy} disabled={left < 1} onClick={() => void make(1)} />
-          {me.owner && <Button variant="outline" theme="primary" label="Make 5 links" disabled={busy} onClick={() => void make(5)} />}
+          <Button theme="primary" label="Make a link" loading={busy} disabled={left < 1} focusableWhenDisabled onClick={() => void make(1)} />
+          {me.owner && <Button variant="outline" theme="primary" label="Make 5 links" disabled={busy} focusableWhenDisabled onClick={() => void make(5)} />}
         </div>
       </section>
 
       {open.length > 0 && (
         <section className="stack-sm">
           <h2 className="h2">Open links</h2>
-          <ul className="list">
-            {open.map((l) => (
+          <ul className="list" ref={rows}>
+            {open.map((l, i) => (
               <li key={l.code} className="invite-link">
                 <code className="invite-link__url">{inviteUrl(l.code)}</code>
                 <span className="meta">Ends {day(l.expires_at)}</span>
                 <span className="row">
                   <Button size="sm" variant="outline" label="Copy" onClick={() => void copy(l.code)} />
-                  <Button size="sm" variant="link" theme="secondary" label="Remove" aria-label={`Remove the link that ends ${day(l.expires_at)}`} onClick={() => void remove(l.code)} />
+                  <Button size="sm" variant="link" theme="secondary" label="Remove" aria-label={`Remove the link that ends ${day(l.expires_at)}`}
+                    onClick={() => { rescue(afterRow(rows, i, heading)); void remove(l.code); }} />
                 </span>
               </li>
             ))}
@@ -241,20 +251,24 @@ function EmailInvites() {
   const add = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (!ok) return;
+    if (!ok) return focusFirstInvalid(e.currentTarget as HTMLFormElement);
     void act(async () => {
       if (!invites.some((i) => i.email === clean)) await must(supabase.from('invites').insert({ email: clean }));
       await reload();
       setEmail('');
       setTried(false);
-      toast({ theme: 'success', title: `${clean} can now sign in` });
+      toast({ stripe: true, theme: 'success', title: `${clean} can now sign in` });
     });
   };
   const remove = (who: string) => act(async () => { await must(supabase.from('invites').delete().eq('email', who)); await reload(); });
 
+  const rescue = useFocusRescue();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const rows = useRef<HTMLUListElement>(null);
+
   return (
     <section className="stack-sm">
-      <h2 className="h2">Invite by email</h2>
+      <h2 className="h2" ref={heading}>Invite by email</h2>
       <form className="stack-sm" onSubmit={add} noValidate>
         <Field error={tried && !ok}>
           <Field.Label>Email address</Field.Label>
@@ -263,11 +277,12 @@ function EmailInvites() {
         </Field>
         <div><Button type="submit" variant="outline" theme="primary" label="Invite" loading={busy} /></div>
       </form>
-      <ul className="list">
-        {invites.map((i) => (
+      <ul className="list" ref={rows}>
+        {invites.map((i, n) => (
           <li key={i.email} className="title-row">
             {i.email}
-            {!i.owner && <Button variant="link" size="sm" theme="secondary" label="Remove" aria-label={`Remove ${i.email}`} onClick={() => void remove(i.email)} />}
+            {!i.owner && <Button variant="link" size="sm" theme="secondary" label="Remove" aria-label={`Remove ${i.email}`}
+              onClick={() => { rescue(afterRow(rows, n, heading)); void remove(i.email); }} />}
           </li>
         ))}
       </ul>

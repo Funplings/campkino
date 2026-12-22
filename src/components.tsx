@@ -1,6 +1,6 @@
-import { Avatar, Button, Card, Chip, Combobox, DataTable, Icon, Pager, TextInput, useToast, type ButtonProps, type DataTableProps } from '@tangible/ui';
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link, useHref, useLinkClickHandler } from 'react-router-dom';
+import { Avatar, Button, Card, Chip, Combobox, DataTable, Icon, MultiCombobox, Pager, useToast, type ButtonProps, type DataTableProps } from '@tangible/ui';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { fold } from './search';
 import { usePhone } from './usePhone';
 import { NAME } from './name';
@@ -13,21 +13,53 @@ export function useTitle(title: string) {
 }
 
 /** Runs something that can fail on the server. Keeps the form as it is and says so when it fails. */
+type FocusTarget = () => (Element | null | undefined)[];
+
+/**
+ * Removing the focused control (a chip's ×, a row's Remove, a "Show more" on
+ * the last page) drops focus to the page, and keyboard and screen reader users
+ * start again from the top. Call the returned function before such a change,
+ * with the places focus should go, best first: once a render leaves focus on
+ * the page, the first one still there takes it. A heading gets tabindex -1.
+ */
+/** A refused submit: once the errors have rendered, the first invalid field takes focus. */
+export function focusFirstInvalid(form: HTMLFormElement) {
+  requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+}
+
+export function useFocusRescue() {
+  const pending = useRef<{ target: FocusTarget; until: number } | null>(null);
+  useEffect(() => {
+    const p = pending.current;
+    if (!p) return;
+    if (Date.now() > p.until) { pending.current = null; return; }
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    pending.current = null;
+    const next = p.target().find((el): el is HTMLElement => el instanceof HTMLElement && el.isConnected);
+    if (!next) return;
+    if (/^H[1-6]$/.test(next.tagName) && !next.hasAttribute('tabindex')) next.tabIndex = -1;
+    next.focus();
+  });
+  // Removals that wait on the server land a few renders later; give them a while.
+  return useCallback((target: FocusTarget) => { pending.current = { target, until: Date.now() + 10_000 }; }, []);
+}
+
 export function useAct(failure = 'This was not saved. Try again.') {
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const act = async (job: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
-    try { await job(); } catch (e) { console.error(e); toast({ theme: 'danger', title: failure }); }
+    try { await job(); } catch (e) { console.error(e); toast({ stripe: true, theme: 'danger', title: failure }); }
     setBusy(false);
   };
   return { busy, act };
 }
 
-/** Internal anchors must go through the router for Back to trigger draft protection. */
+/** A Button to an app route. TUI's RouterProvider (main.tsx) sends it through the router, so Back keeps draft protection. */
 export function LinkButton({ to, ...props }: { to: string } & Pick<ButtonProps, 'label' | 'leftIconName' | 'variant' | 'size' | 'theme'>) {
-  return <Button {...props} href={useHref(to)} onClick={useLinkClickHandler(to)} />;
+  return <Button {...props} href={to} />;
 }
 
 export function Columns({ children, side }: { children: ReactNode; side: ReactNode }) {
@@ -156,7 +188,7 @@ export function ThreadTable({ threads, label, films = true, paginate = false, em
       {pager && <div className="discussion-pager" ref={top}>{pager}</div>}
       <DataTable
         className="threads" aria-label={label} data={paginate ? threads.slice((current - 1) * pageSize, current * pageSize) : threads} columns={columns}
-        getRowId={(t) => t.id} initialPageSize={50} renderPagination={() => null}
+        getRowId={(t) => t.id} enablePagination={false}
       />
     </>
   );
@@ -209,76 +241,41 @@ export function FilmCombobox({ value, onChange, tmdbOnly, ...aria }: PickerAria 
   };
   return (
     <Combobox
-      {...aria} disabled={busy} value={value ?? ''} inputValue={text} clearable placeholder="Search for a film"
+      {...aria} disabled={busy} value={value ?? null} inputValue={text} clearable placeholder="Search for a film"
       filterMode="when-searching" onQueryChange={setQuery}
       // Editing the text drops the old choice, so the form never saves a film the field doesn't show.
       onInputChange={(v) => { setText(v); if (value && v !== filmName(value)) onChange(undefined); }}
       onValueChange={(v) => { if (v === undefined || v === '') { onChange(undefined); setText(''); } else pick(String(v)); }}
     >
-      <Combobox.Content>
+      <Combobox.Content emptyMessage={status}>
         {options.map((o) => <Combobox.Option key={o.id} value={o.id} textValue={o.label}>{o.label}</Combobox.Option>)}
-        {status && <Combobox.Option value="__status" disabled>{status}</Combobox.Option>}
       </Combobox.Content>
     </Combobox>
   );
 }
 
-/** Enter adds a tag. Save also includes any text still in the field. */
+/** Type to find one of your tags, or Enter to add a new one. Save also includes any text still in the field. */
 export function TagsInput({ tags, onTags, text, onText, ...aria }: PickerAria & {
   tags: string[]; onTags: (tags: string[]) => void; text: string; onText: (text: string) => void;
 }) {
   const { myTags } = useStore();
-  const list = useId();
-  const [show, setShow] = useState(false);
-  const [active, setActive] = useState(-1);
   const query = fold(text);
-  const suggestions = show && query && tags.length < 30
-    ? myTags()
-      .filter(tag => !tags.includes(tag) && fold(tag).includes(query))
-      .sort((a, b) => Number(fold(b).startsWith(query)) - Number(fold(a).startsWith(query)))
-      .slice(0, 6)
-    : [];
-  const close = () => { setShow(false); setActive(-1); };
-  const add = (tag: string) => {
-    onTags(cleanTags([...tags, tag]));
-    onText('');
-    close();
-  };
+  // This film's tags first, then your others; the closest matches lead.
+  const options = [...new Set([...tags, ...myTags()])]
+    .filter(tag => !query || fold(tag).includes(query))
+    .sort((a, b) => Number(fold(b).startsWith(query)) - Number(fold(a).startsWith(query)))
+    .slice(0, 20);
   return (
-    <div className="stack-sm">
-      {tags.length > 0 && (
-        <div className="row">
-          {tags.map((t) => <Chip key={t} removeLabel={`Remove ${t}`} onRemove={() => onTags(tags.filter((x) => x !== t))}>{t}</Chip>)}
-        </div>
-      )}
-      <div className="tag-entry">
-        <TextInput
-          {...aria} value={text} autoComplete="off" maxLength={50} disabled={tags.length >= 30}
-          role="combobox" aria-autocomplete="list" aria-expanded={!!suggestions.length}
-          aria-controls={suggestions.length ? list : undefined}
-          aria-activedescendant={suggestions[active] ? `${list}-${active}` : undefined}
-          onFocus={() => setShow(true)} onClick={() => setShow(true)} onBlur={close}
-          onChange={(e) => { onText(e.target.value); setActive(-1); setShow(true); }}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
-            if (e.key === 'Enter') { e.preventDefault(); add(suggestions[active] ?? text); }
-            if (e.key === 'Escape') close();
-            if (e.key === 'Backspace' && !text) { onTags(tags.slice(0, -1)); close(); }
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-              e.preventDefault();
-              setShow(true);
-              setActive(e.key === 'ArrowDown' ? Math.min(active + 1, suggestions.length - 1) : Math.max(-1, active - 1));
-            }
-          }}
-        />
-        {!!suggestions.length && <div className="tag-suggestions" id={list} role="listbox" aria-label="Your tags">
-          {suggestions.map((tag, i) => (
-            <button key={tag} type="button" role="option" tabIndex={-1} id={`${list}-${i}`} aria-selected={active === i}
-              onMouseDown={e => e.preventDefault()} onClick={() => add(tag)}>{tag}</button>
-          ))}
-        </div>}
-      </div>
-    </div>
+    <MultiCombobox
+      {...aria} value={tags} onValueChange={(next) => onTags(cleanTags(next.map(String)))}
+      inputValue={text} onInputChange={onText} max={30} placeholder="Add a tag"
+      onCreate={(tag) => onTags(cleanTags([...tags, tag]))}
+      labels={{ create: (tag) => `Add tag “${tag}”` }}
+    >
+      <MultiCombobox.Content>
+        {options.map((tag) => <MultiCombobox.Option key={tag} value={tag}>{tag}</MultiCombobox.Option>)}
+      </MultiCombobox.Content>
+    </MultiCombobox>
   );
 }
 

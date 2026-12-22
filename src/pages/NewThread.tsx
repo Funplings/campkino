@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { lengthError } from '../textLimits';
 import { useUnsavedChanges } from '../useUnsavedChanges';
-import { Columns, NotFound, Panel, Poster, ThreadLink, useAct, useDetails, useTitle } from '../components';
+import { Columns, focusFirstInvalid, NotFound, Panel, Poster, ThreadLink, useAct, useDetails, useTitle } from '../components';
 import { FilmStep, FilmStepHeader } from './FilmStep';
 import type { Film } from '../types';
 import { useStore } from '../store';
@@ -40,7 +40,8 @@ function NewThreadForm({ film, note }: { film: Film; note?: string }) {
   const post = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (busy || titleError || bodyError || !title.trim() || !body.trim()) return;
+    if (busy) return;
+    if (titleError || bodyError || !title.trim() || !body.trim()) return focusFirstInvalid(e.currentTarget as HTMLFormElement);
     void act(async () => {
       const id = await addThread(title.trim(), film.id, body.trim(), titleSpoiler);
       markSaved();

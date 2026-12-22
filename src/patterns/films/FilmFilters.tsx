@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Combobox, Field, MultiSelect, Select, Switch } from '@tangible/ui';
 import { LENGTHS, SCORES, type FilmFilterValues, type FilmLength, type filterOptions } from './filtering';
 
@@ -101,20 +101,6 @@ export default function FilmFilters({ values, onChange, options, member }: FilmF
   );
 }
 
-/**
- * Workaround for a gap in TUI (0.3.1): Select and Combobox have no
- * controlled "nothing chosen". `value={undefined}` means "manage it
- * yourself", so a field cleared from outside keeps showing its old choice.
- * Until TUI has one, a cleared field is mounted afresh: this key changes
- * each time the value goes from something to nothing.
- */
-function useClearedKey(value: unknown) {
-  const state = useRef({ previous: value, key: 0 });
-  if (state.current.previous !== undefined && value === undefined) state.current.key += 1;
-  state.current.previous = value;
-  return state.current.key;
-}
-
 /** One choice or none, with the field's own clear button */
 function FilterSelect({
   label,
@@ -129,27 +115,16 @@ function FilterSelect({
   onChange: (value: string | number | undefined) => void;
   options: { value: string | number; label: string }[];
 }) {
-  const key = useClearedKey(value);
-  const wrap = useRef<HTMLDivElement>(null);
-  // Cleared from the field itself, the fresh field takes focus back
-  const refocus = useRef(false);
-  useEffect(() => {
-    if (refocus.current) wrap.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
-    refocus.current = false;
-  }, [key]);
   return (
-    <div ref={wrap}>
+    <div>
       <Field>
         <Field.Label hidden>{label}</Field.Label>
         <Field.Control>
           <Select
-            key={key}
-            value={value}
-            onValueChange={(next) => {
-              const cleared = next === undefined || next === '';
-              refocus.current = cleared;
-              onChange(cleared ? undefined : next);
-            }}
+            // null is the controlled "nothing chosen": a field cleared from
+            // outside (a chip, Clear all) shows its placeholder again.
+            value={value ?? null}
+            onValueChange={(next) => onChange(next === undefined || next === '' ? undefined : next)}
             placeholder={placeholder}
             clearable
           >
@@ -186,7 +161,6 @@ function PersonFilter({
   onChange: (value: string | undefined) => void;
   people: string[];
 }) {
-  const key = useClearedKey(value);
   const [typed, setTyped] = useState(value ?? '');
   // Cleared or set from outside (a chip, Clear all): the field follows
   useEffect(() => setTyped(value ?? ''), [value]);
@@ -204,8 +178,7 @@ function PersonFilter({
         <Field.Label hidden>Cast and crew</Field.Label>
         <Field.Control>
           <Combobox
-            key={key}
-            value={value}
+            value={value ?? null}
             onValueChange={(person) => {
               onChange(person ? String(person) : undefined);
               setTyped(person ? String(person) : '');
@@ -215,17 +188,12 @@ function PersonFilter({
             placeholder="Any cast or crew"
             clearable
           >
-            <Combobox.Content>
+            <Combobox.Content emptyMessage="No one by that name">
               {matches.slice(0, PEOPLE_SHOWN).map((person) => (
                 <Combobox.Option key={person} value={person}>
                   {person}
                 </Combobox.Option>
               ))}
-              {matches.length === 0 && (
-                <Combobox.Option value="" disabled>
-                  No one by that name
-                </Combobox.Option>
-              )}
             </Combobox.Content>
           </Combobox>
         </Field.Control>

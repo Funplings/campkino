@@ -32,7 +32,7 @@
 .activity-link:hover .activity-title { text-decoration: underline; }
 .activity-action { font-size: 14px; }
 .activity-row[data-unread] .activity-action { font-weight: 700; }
-.activity-action strong { margin-inline-start: 10px; color: var(--tui-theme-primary-strong); }
+.activity-action strong { margin-inline-start: 6px; color: var(--tui-theme-primary-strong); }
 @media (max-width: 600px) {
   .activity-link { grid-template-columns: 44px minmax(0, 1fr); gap: 3px 12px; }
   .activity-link time { grid-column: 2; }

@@ -110,9 +110,9 @@ function ColorLab() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(toCss(scheme) || '/* The current colors, with no changes */');
-      toast({ theme: 'success', title: 'Colors copied' });
+      toast({ stripe: true, theme: 'success', title: 'Colors copied' });
     } catch {
-      toast({ theme: 'danger', title: 'The colors were not copied' });
+      toast({ stripe: true, theme: 'danger', title: 'The colors were not copied' });
     }
   };
 
