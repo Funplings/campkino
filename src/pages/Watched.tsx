@@ -32,7 +32,7 @@ export function Watched() {
     const next = new URLSearchParams(params);
     next.delete('tag');
     for (const tag of values) next.append('tag', tag);
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, preventScrollReset: true });
   };
   const toggle = (tag: string) => {
     setTags(selected.includes(tag) ? selected.filter(t => t !== tag) : [...selected, tag]);
@@ -62,7 +62,7 @@ export function Watched() {
         <Select value={order} aria-label="Sort films" onValueChange={value => {
           const next = new URLSearchParams(params);
           next.set('sort', String(value));
-          setParams(next, { replace: true });
+          setParams(next, { replace: true, preventScrollReset: true });
         }}>
           <Select.Trigger />
           <Select.Content>

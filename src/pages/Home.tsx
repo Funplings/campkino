@@ -40,14 +40,13 @@ export function Home() {
     if (value) next.set(key, value);
     else next.delete(key);
     next.delete('page');
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, preventScrollReset: true });
   };
   const changePage = (next: number, count = size) => {
     const query = new URLSearchParams(params);
     query.set('page', String(next));
     query.set('size', String(count));
     setParams(query);
-    window.scrollTo(0, 0);
   };
 
   return (
@@ -95,6 +94,7 @@ export function Home() {
           {visible.map(({ thread, latest }) => {
             const movie = film(thread.filmIds[0]);
             const replies = thread.posts.length - 1;
+            const timestamp = <time dateTime={new Date(latest.at).toISOString()} title={dateTime(latest.at)}>{ago(latest.at)}</time>;
             return (
               <li key={thread.id}>
                 <div className="home-poster" aria-hidden="true">
@@ -115,8 +115,13 @@ export function Home() {
                 </div>
                 <span className="meta">{replies ? `${replies} ${replies === 1 ? 'reply' : 'replies'}` : <strong>Reply first</strong>}</span>
                 <div className="meta home-latest">
-                  {replies > 0 && <span>{nameOf(latest.authorId)} replied</span>}
-                  <time dateTime={new Date(latest.at).toISOString()} title={dateTime(latest.at)}>{ago(latest.at)}</time>
+                  {replies > 0 ? (
+                    <Link to={`/discussion/${thread.id}?reply=${encodeURIComponent(latest.id)}`}
+                      title="Jump to latest reply">
+                      <span className="tui-visually-hidden">Jump to latest reply. </span>
+                      <span>{nameOf(latest.authorId)} replied</span> {timestamp}
+                    </Link>
+                  ) : timestamp}
                 </div>
               </li>
             );

@@ -1,6 +1,6 @@
 import { Button, Dropdown, useToast } from '@tangible/ui';
-import { useEffect, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { Navigate, Route, Routes, ScrollRestoration, useNavigate } from 'react-router-dom';
 import { NotFound } from './components';
 import { Invites, Joined, Profile } from './pages/Account';
 import { colorLabEnabled } from './colors';
@@ -77,13 +77,12 @@ function Footer() {
 }
 
 export function App() {
-  const { pathname } = useLocation();
   const { me } = useStore();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
   // Reset drafts and menu state only when switching members.
   return (
     <SiteShell key={me.id} account={trigger => <AccountMenu trigger={trigger} />}>
+      <ScrollRestoration />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/discussions" element={<Navigate to="/" replace />} />
