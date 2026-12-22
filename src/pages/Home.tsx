@@ -1,7 +1,7 @@
 import { Pager, SegmentedControl, Select } from '@tangible/ui';
 import { useThreadReads } from '../useActivity';
 import { Link, useSearchParams } from 'react-router-dom';
-import { LinkButton, SubjectLink, MemberLink, ThreadLink, useDetails, useTitle } from '../components';
+import { CategoryChip, LinkButton, SubjectLink, MemberLink, ThreadLink, useDetails, useTitle } from '../components';
 import { newReplies } from '../discussionVisits';
 import { searchThreads } from '../search';
 import { ago, dateTime, useStore } from '../store';
@@ -120,7 +120,7 @@ export function Home() {
                   <ThreadLink className="home-topic" thread={thread} />
                   <div className="meta home-byline">
                     <span><SubjectLink thread={thread} /></span>
-                    <span>{thread.category === 'serious' ? 'Serious' : 'Casual'}</span>
+                    <CategoryChip category={thread.category} />
                     <span>By <MemberLink id={thread.posts[0].authorId} /></span>
                     {matchingReply && (
                       <Link className="home-match" to={`/discussion/${thread.id}?reply=${encodeURIComponent(matchingReply.id)}`}>

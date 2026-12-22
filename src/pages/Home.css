@@ -33,7 +33,7 @@
 /* Stretch the title link over the row, keeping member and film links above it. */
 .home-topic::after { content: ''; position: absolute; inset: 0; }
 .home-topic:hover, .home-byline a:hover { text-decoration: underline; }
-.home-byline { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 5px; }
+.home-byline { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 14px; margin-top: 5px; }
 .home-byline a { position: relative; text-decoration: none; }
 .home-byline .home-match { color: var(--tui-theme-primary-strong); font-weight: 700; }
 .home-byline > span:first-child, .home-latest span { color: var(--tui-color-fg); }

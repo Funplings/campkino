@@ -532,9 +532,12 @@ test('Credits share person identities and discussions have exactly one subject',
   ok(await bob.rpc('start_thread', data));
   const move = { target: data.thread_id, destination: 'casual' };
   assert.ok((await bob.rpc('move_thread', move)).error);
-  ok(await alice.rpc('move_thread', move));
+  assert.ok((await alice.rpc('move_thread', move)).error);
+  for (const member of [alice, bob]) {
+    no(await member.from('threads').update({ category: 'casual' }).eq('id', data.thread_id).select(), 'recategorize after posting');
+  }
   const result = ok(await bob.from('threads').select('category,person:people(name),opening_post_id,posts!posts_thread_id_fkey(id)').eq('id',data.thread_id).single());
-  assert.equal(result.category, 'casual');
+  assert.equal(result.category, 'serious');
   assert.equal(result.person.name, 'One');
   assert.equal(result.opening_post_id, result.posts[0].id);
 });

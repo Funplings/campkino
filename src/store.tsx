@@ -95,9 +95,8 @@ export type Actions = {
   /** Adds the director, poster, genres, country, language, runtime and cast. */
   addDetails: (filmId: string) => Promise<unknown>;
   saveLog: (input: { id?: string; filmId: string; date: string | null; note: string; tags: string[] }, rating?: number | null) => Promise<string>;
-  /** Each discussion belongs to one film. */
+  /** Each discussion has one subject and a fixed category. */
   addThread: (title: string, subject: Subject, body: string, titleSpoiler: boolean, category: Category) => Promise<string>;
-  moveThread: (id: string, destination: Category) => Promise<void>;
   addPost: (threadId: string, body: string, replyTo?: string) => Promise<string>;
   /** Adds viewings that you did not log yet. Returns how many were new. */
   importLogs: (entries: Matched[], kind: FileKind, total: number) => Promise<number>;
@@ -182,10 +181,6 @@ function useActions(me: Member): Actions {
         await must(supabase.rpc('start_thread', { thread_id: id, title, film_id: subject.filmId, person_id: subject.person?.id, category, body, title_spoiler: titleSpoiler }));
         await reload('talk');
         return id;
-      },
-      moveThread: async (target, destination) => {
-        await must(supabase.rpc('move_thread', { target, destination }));
-        await reload('talk');
       },
       addPost: async (threadId, body, replyTo) => {
         const id = crypto.randomUUID();

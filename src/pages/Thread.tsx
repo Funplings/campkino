@@ -2,7 +2,7 @@ import { DiscussionText, DiscussionEditor } from '../DiscussionText';
 import { Avatar, Button, Card, Dropdown, IconButton, useToast } from '@tangible/ui';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type SetStateAction } from 'react';
 import { Link, useLocation, useNavigationType, useParams } from 'react-router-dom';
-import { SubjectLink, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
+import { CategoryChip, SubjectLink, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
 import { ago, dateTime, useStore } from '../store';
 import type { Post, Thread } from '../types';
 import { FollowButton } from './Activity';
@@ -38,10 +38,8 @@ export function ThreadPage() {
 }
 
 function ThreadView({ t }: { t: Thread }) {
-  const { film, addPost, moveThread, me } = useStore();
+  const { film, addPost } = useStore();
   useReadReplies(t);
-  const move = useAct('Could not move this discussion.');
-  const destination = t.category === 'casual' ? 'serious' : 'casual';
   const movie = t.filmId ? film(t.filmId) : undefined;
   const { search, key } = useLocation();
   const navigation = useNavigationType();
@@ -93,11 +91,8 @@ function ThreadView({ t }: { t: Thread }) {
                 <div className="thread-head__byline">
                   <MemberLink id={opener.authorId} avatar />
                   <time className="meta" dateTime={new Date(opener.at).toISOString()} title={dateTime(opener.at)}>{ago(opener.at)}</time>
-                  <span className="meta">{t.category === 'serious' ? 'Serious' : 'Casual'}</span>
+                  <CategoryChip category={t.category} />
                   <FollowButton id={t.id} />
-                  {me.owner && <Button variant="link" size="sm" loading={move.busy}
-                    label={`Move to ${destination === 'casual' ? 'Casual' : 'Serious'}`}
-                    onClick={() => void move.act(() => moveThread(t.id, destination))} />}
                 </div>
               </div>
             </div>

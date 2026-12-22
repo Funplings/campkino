@@ -2,7 +2,7 @@
 
 Camp Kino is a small forum for film fans. Conversation comes first: members start discussions about films, reply to each other, and keep a private diary of the films that they saw. Members can give each viewing a score from 1 to 10. Only their latest rated viewing counts toward the film’s average.
 
-The site is for invited friends only. Each discussion belongs to one film or one person. Each subject has separate Casual and Serious discussions. Owners can move discussions between categories. Existing discussions start in Casual.
+The site is for invited friends only. Each discussion belongs to one film or one person. Each subject has All, Serious and Casual tabs. The category is fixed when a discussion is posted. Existing discussions start in Casual.
 
 ## Architecture
 

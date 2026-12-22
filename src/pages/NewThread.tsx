@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { lengthError } from '../textLimits';
 import { useUnsavedChanges } from '../useUnsavedChanges';
-import { Columns, focusFirstInvalid, NotFound, Panel, Poster, ThreadLink, useAct, useDetails, useTitle } from '../components';
+import { CategoryChip, Columns, focusFirstInvalid, NotFound, Panel, Poster, ThreadLink, useAct, useDetails, useTitle } from '../components';
 import { FilmStep, FilmStepHeader } from './FilmStep';
 import { usePerson } from './Person';
 import type { Film, Person, Category } from '../types';
@@ -65,7 +65,7 @@ function NewThreadForm({ film, person, note }: { film?: Film; person?: Person; n
     <Columns
       side={existing.length > 0 && (
         <Panel title="Already being discussed">
-          <ul className="list">{existing.slice(0, 5).map((t) => <li key={t.id}><ThreadLink thread={t} /></li>)}</ul>
+          <ul className="list">{existing.slice(0, 5).map((t) => <li key={t.id}><CategoryChip category={t.category} /> <ThreadLink thread={t} /></li>)}</ul>
         </Panel>
       )}
     >
@@ -86,7 +86,7 @@ function NewThreadForm({ film, person, note }: { film?: Film; person?: Person; n
             <SegmentedControl.Item value="casual">Casual</SegmentedControl.Item>
             <SegmentedControl.Item value="serious">Serious</SegmentedControl.Item>
           </SegmentedControl>
-          <p className="meta">Choose Casual for quick reactions or Serious for in-depth discussion.</p>
+          <p className="meta">Choose Casual for quick reactions or Serious for in-depth discussion. You can’t change the category after posting.</p>
           {tried && !category && <p role="alert">Choose a discussion category.</p>}
         </div>
         <div className="stack-sm">

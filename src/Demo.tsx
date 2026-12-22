@@ -104,7 +104,6 @@ export function Demo({ children }: { children: ReactNode }) {
         setData((d) => ({ ...d, threads: [...d.threads, { id, title: title.trim(), titleSpoiler, ...subject, category, posts: [{ id: uid(), authorId: me.id, at: Date.now(), body: body.trim() }] }] }));
         return id;
       },
-      moveThread: async (id, category) => setData(d => ({ ...d, threads: d.threads.map(t => t.id === id ? { ...t, category } : t) })),
       addPost: async (threadId, body, replyTo) => {
         const id = uid();
         setData((d) => ({ ...d, threads: d.threads.map((t) => (t.id === threadId ? { ...t, posts: [...t.posts, { id, authorId: me.id, at: Date.now(), body: body.trim(), replyTo }] } : t)) }));

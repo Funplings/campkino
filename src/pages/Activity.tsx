@@ -1,7 +1,7 @@
 import { Button, IconButton, SegmentedControl } from '@tangible/ui';
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useDetails, useFocusRescue, useTitle } from '../components';
+import { CategoryChip, useDetails, useFocusRescue, useTitle } from '../components';
 import { ago, dateTime, useStore } from '../store';
 import { posterUrl } from '../tmdb';
 import type { Thread } from '../types';
@@ -36,7 +36,7 @@ function DiscussionItem({ thread, replyId, action, fresh, at, children }: {
         <span className="activity-copy">
           {replyId && <span className="activity-action">{action}{fresh && <> <strong>New</strong></>}</span>}
           <span className="activity-title">{thread.titleSpoiler ? 'Title hidden (spoilers)' : thread.title}</span>
-          <span className="meta">{thread.person?.name ?? filmName(thread.filmId!)}</span>
+          <span className="meta row"><CategoryChip category={thread.category} />{thread.person?.name ?? filmName(thread.filmId!)}</span>
           {!replyId && <span className="meta">{action}</span>}
         </span>
         <time className="meta" dateTime={new Date(at).toISOString()} title={dateTime(at)}>{ago(at)}</time>

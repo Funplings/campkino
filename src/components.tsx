@@ -1,6 +1,6 @@
-import { Avatar, Button, Card, Chip, Combobox, DataTable, Icon, MultiCombobox, Pager, useToast, type ButtonProps, type DataTableProps } from '@tangible/ui';
+import { Avatar, Button, Card, Chip, Combobox, DataTable, Icon, MultiCombobox, Pager, Tabs, useToast, type ButtonProps, type DataTableProps } from '@tangible/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { fold } from './search';
 import { usePhone } from './usePhone';
 import { NAME } from './name';
@@ -98,18 +98,49 @@ export function SubjectLink({ thread }: { thread: Thread }) {
     : <Link to={`/film/${thread.filmId}`}>{filmName(thread.filmId)}</Link>;
 }
 
+export function CategoryChip({ category }: { category: Thread['category'] }) {
+  const serious = category === 'serious';
+  return <Chip size="xs" variant="solid" theme={serious ? 'danger' : 'info'}>
+    {serious ? 'Serious' : 'Casual'}
+  </Chip>;
+}
+
+const discussionTabs = { all: 'All', serious: 'Serious', casual: 'Casual' };
+
 export function DiscussionSections({ threads, name, start }: { threads: Thread[]; name: string; start?: string }) {
-  return <>{(['casual', 'serious'] as const).map(category => {
-    const label = category === 'casual' ? 'Casual' : 'Serious';
-    return <section className="stack-sm" key={category}>
-      <div className="title-row">
-        <h2 className="h2">{label} discussions</h2>
-        {start && <LinkButton to={`${start}&category=${category}`} label={`Start a ${category} discussion`} size="sm" variant="outline" />}
-      </div>
-      <ThreadTable threads={threads.filter(t => t.category === category)} films={false} paginate
-        label={`${label} discussions about ${name}`} empty={`No ${category} discussions yet.`} />
-    </section>;
-  })}</>;
+  const [params, setParams] = useSearchParams();
+  const category = params.get('category');
+  const active = category === 'serious' || category === 'casual' ? category : 'all';
+  const select = (value: string) => {
+    const next = new URLSearchParams(params);
+    if (value === 'all') next.delete('category');
+    else next.set('category', value);
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
+  return (
+    <section className="stack-sm">
+      {start && <div className="title-row">
+        <h2 className="h2">Discussions</h2>
+        <LinkButton to={active === 'all' ? start : `${start}&category=${active}`}
+          label="Start a discussion" size="sm" variant="outline" />
+      </div>}
+      <Tabs variant="underline" value={active} onValueChange={select}>
+        <Tabs.List aria-label={`Discussions about ${name}`}>
+          {Object.entries(discussionTabs).map(([value, label]) =>
+            <Tabs.Tab key={value} value={value}>{label}</Tabs.Tab>)}
+        </Tabs.List>
+        {Object.entries(discussionTabs).map(([value, label]) => (
+          <Tabs.Panel key={value} value={value}>
+            {active === value && <div className="stack-sm">
+              <ThreadTable threads={value === 'all' ? threads : threads.filter(t => t.category === value)}
+                films={false} paginate label={`${label} discussions about ${name}`}
+                empty={value === 'all' ? 'No discussions yet.' : `No ${value} discussions yet.`} />
+            </div>}
+          </Tabs.Panel>
+        ))}
+      </Tabs>
+    </section>
+  );
 }
 
 /** Keep marked titles out of every list, including link text for screen readers. */
@@ -168,7 +199,7 @@ export function ThreadTable({ threads, label, films = true, paginate = false, em
             {films && !phone && <div className="thread-films"><SubjectLink thread={t} /></div>}
             <ThreadLink thread={t} className="thread-title" />
             <div className="meta thread-author">
-              {films && <span>{t.category === 'serious' ? 'Serious' : 'Casual'}</span>}
+              <CategoryChip category={t.category} />
               <MemberLink id={t.posts[0].authorId} avatar />
               {phone && !films ? <ThreadDate at={t.posts[0].at} /> : <span className="thread-date">{dateTime(t.posts[0].at)}</span>}
             </div>
