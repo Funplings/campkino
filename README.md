@@ -47,7 +47,7 @@ flowchart LR
 1. The browser loads the static app from Vercel.
 2. The app signs the member in with Supabase Auth and gets a token.
 3. The app reads and writes tables directly with the Supabase client. Postgres checks each row against the rules for that member.
-4. Steps that change more than one table, such as starting a discussion, are database functions (`start_thread`, `save_viewing`, `import_viewings`). Each one runs as the member, so the same rules apply.
+4. Steps that change more than one table, such as starting a discussion, are database functions (`start_thread`, `save_viewing`, `import_viewings`). Each one runs as the member, so the same rules apply. `start_thread` is the exception: it is the only way to make a discussion, so that a discussion always has its film and its opening post. It checks membership itself.
 5. Films combines TMDB Discover and title search with the local catalogue. The app caches result pages for ten minutes. Browsing does not add rows to `films`. The grid uses Camp Kino member scores only. TMDB limits each query to 500 pages, so use filters or search to reach more titles.
 
 ## Data

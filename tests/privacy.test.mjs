@@ -390,6 +390,17 @@ test('A reply answers a post in the same thread', async () => {
   assert.ok((await bob.rpc('start_thread', { thread_id: randomUUID(), title: 'x', film_ids: [], body: 'x' })).error);
 });
 
+test('A discussion is made whole or not at all', async () => {
+  no(await bob.from('threads').insert({ id: randomUUID(), title: 'No film and no post' }).select(), 'thread row on its own');
+  const id = randomUUID();
+  assert.ok((await bob.rpc('start_thread', { thread_id: id, title: 'x', film_ids: [film], body: '  ' })).error, 'empty opening post');
+  assert.ok((await bob.rpc('start_thread', { thread_id: id, title: 'x', film_ids: [randomUUID()], body: 'x' })).error, 'unknown film');
+  assert.equal(sql(`select count(*) from public.threads where id = '${id}'`), '0');
+  assert.ok((await carol.rpc('start_thread', { thread_id: id, title: 'x', film_ids: [film], body: 'x' })).error, 'non-member starts a thread');
+  ok(await bob.rpc('start_thread', { thread_id: id, title: 'Does it end well?', film_ids: [film], body: 'x' }));
+  assert.equal(sql(`select t.author_id = '${bob.id}' and p.author_id = '${bob.id}' from public.threads t join public.posts p on p.thread_id = t.id where t.id = '${id}'`), 't');
+});
+
 test('A discussion belongs to exactly one film', async () => {
   const second = ok(await bob.rpc('add_film', { title: `Second test film ${run}`, year: 1981 }));
   assert.ok((await bob.rpc('start_thread', { thread_id: randomUUID(), title: 'x', film_ids: [film, second], body: 'x' })).error, 'two films');
