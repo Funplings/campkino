@@ -1,5 +1,5 @@
 import { Avatar, Button, Card, Dropdown, IconButton, Textarea, useToast } from '@tangible/ui';
-import { createContext, useContext, useEffect, useId, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type SetStateAction } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type SetStateAction } from 'react';
 import { Link, useLocation, useNavigationType, useParams } from 'react-router-dom';
 import { FilmLinks, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
 import { ago, dateTime, useStore } from '../store';
@@ -68,7 +68,7 @@ function ThreadView({ t }: { t: Thread }) {
     return () => cancelAnimationFrame(frame);
   }, [targetId, key]);
 
-  const { opener, replies } = arrange(t);
+  const { opener, replies } = useMemo(() => arrange(t), [t]);
   const count = t.posts.length - 1;
   const send = (replyTo?: string) => async (body: string) => setTargetId(await addPost(t.id, body, replyTo));
 
@@ -157,7 +157,8 @@ function ReplyLink({ id, name }: { id: string; name: string }) {
 
 function ReplyView({ reply: { post: p, to, replies }, starter, targetId, send }: { reply: Reply; starter: string; targetId?: string; send: Send }) {
   const { nameOf, member, me } = useStore();
-  const [answering, setAnswering] = useState(false);
+  const [editor, setEditor] = useState<'open' | 'hidden'>();
+  const answering = editor === 'open';
   const [open, setOpen] = useState(true);
   const children = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -183,7 +184,7 @@ function ReplyView({ reply: { post: p, to, replies }, starter, targetId, send }:
           </div>
           <p className="prose">{p.body}</p>
           <div className="reply__actions">
-            <Button variant="link" size="sm" theme="secondary" leftIconName="undo" label="Reply" className="reply__button" aria-label={`Reply to ${name}`} aria-expanded={answering} onClick={() => setAnswering(!answering)} />
+            <Button variant="link" size="sm" theme="secondary" leftIconName="undo" label="Reply" className="reply__button" aria-label={`Reply to ${name}`} aria-expanded={answering} onClick={() => setEditor(answering ? 'hidden' : 'open')} />
             {replies.length > 0 && (
               <Button
                 variant="link" size="sm" theme="secondary" className="reply__button" aria-expanded={open} onClick={() => setOpen(!open)}
@@ -191,10 +192,16 @@ function ReplyView({ reply: { post: p, to, replies }, starter, targetId, send }:
               />
             )}
           </div>
-          {/* Hidden, not removed, so that a draft is still there when you open it again. */}
-          <div hidden={!answering}>
-            <Composer focus={answering} label={`Reply to ${name}`} onSend={async (body) => { await send(p.id)(body); setAnswering(false); setOpen(true); }} />
-          </div>
+          {/* Mount on demand, then preserve drafts while the editor is hidden. */}
+          {editor && (
+            <div hidden={!answering}>
+              <Composer focus={answering} label={`Reply to ${name}`} onSend={async (body) => {
+                await send(p.id)(body);
+                setEditor(undefined);
+                setOpen(true);
+              }} />
+            </div>
+          )}
         </article>
         {replies.length > 0 && (
           <div hidden={!open} ref={children}>
