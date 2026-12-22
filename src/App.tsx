@@ -10,6 +10,7 @@ import { FilmBoard } from './pages/FilmBoard';
 import SiteShell from './patterns/shared/SiteShell';
 import { WatchlistPage } from './pages/FilmShelves';
 import { Films } from './pages/Films';
+import { Activity, Following } from './pages/Activity';
 import { Home } from './pages/Home';
 import { LogFilm } from './pages/LogFilm';
 import { MemberPage } from './pages/Member';
@@ -55,8 +56,7 @@ function AccountMenu({ trigger }: { trigger: ReactNode }) {
       <Dropdown.Content align="end">
         <Dropdown.Header>{me.name}</Dropdown.Header>
         <Dropdown.Item onSelect={() => navigate(`/member/${me.id}`)}>Profile</Dropdown.Item>
-        <Dropdown.Item onSelect={() => navigate('/watched')}>Watched</Dropdown.Item>
-        <Dropdown.Item onSelect={() => navigate('/profile')}>Edit profile</Dropdown.Item>
+        <Dropdown.Item onSelect={() => navigate('/following')}>Following</Dropdown.Item>
         {!demo && <Dropdown.Item onSelect={() => navigate('/invite')}>Invite friends</Dropdown.Item>}
         {me.owner && !demo && <Dropdown.Item onSelect={() => navigate('/stats')}>Stats</Dropdown.Item>}
         {colorLabEnabled && me.owner && <Dropdown.Item onSelect={() => navigate('/dev/colors')}>Colors</Dropdown.Item>}
@@ -100,6 +100,8 @@ export function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/discussions" element={<Navigate to="/" replace />} />
+        <Route path="/activity" element={<Activity />} />
+        <Route path="/following" element={<Following />} />
         <Route path="/films" element={<Films />} />
         <Route path="/log" element={<LogFilm />} />
         <Route path="/film/:id" element={<FilmBoard />} />

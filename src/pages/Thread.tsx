@@ -1,9 +1,12 @@
-import { Avatar, Button, Card, Dropdown, IconButton, Textarea, useToast } from '@tangible/ui';
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type SetStateAction } from 'react';
+import { DiscussionText, DiscussionEditor } from '../DiscussionText';
+import { Avatar, Button, Card, Dropdown, IconButton, useToast } from '@tangible/ui';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type SetStateAction } from 'react';
 import { Link, useLocation, useNavigationType, useParams } from 'react-router-dom';
 import { FilmLinks, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
 import { ago, dateTime, useStore } from '../store';
 import type { Post, Thread } from '../types';
+import { FollowButton } from './Activity';
+import { useReadReplies } from '../useActivity';
 import { rememberVisit } from '../discussionVisits';
 import { lengthError } from '../textLimits';
 import { useUnsavedChanges } from '../useUnsavedChanges';
@@ -37,6 +40,7 @@ export function ThreadPage() {
 
 function ThreadView({ t }: { t: Thread }) {
   const { film, addPost, lastPost, me } = useStore();
+  useReadReplies(t);
   // Snapshot on opening only. A background refresh is not another visit.
   const [openedAt] = useState(() => lastPost(t));
   useEffect(() => { rememberVisit(me.id, t.id, openedAt); }, [me.id, t.id, openedAt]);
@@ -93,15 +97,16 @@ function ThreadView({ t }: { t: Thread }) {
                 <div className="thread-head__byline">
                   <MemberLink id={opener.authorId} avatar />
                   <time className="meta" dateTime={new Date(opener.at).toISOString()} title={dateTime(opener.at)}>{ago(opener.at)}</time>
+                  <FollowButton id={t.id} />
                 </div>
               </div>
             </div>
-            <p className="prose">{opener.body}</p>
+            <DiscussionText body={opener.body} />
             {count > 0 && (
               <div>
                 <Button variant="link" size="sm" theme="secondary" className="reply__button" label="Reply"
                   leftIconName="undo" aria-label="Reply to discussion"
-                  onClick={() => composer.current?.querySelector('textarea')?.focus()} />
+                  onClick={() => composer.current?.querySelector<HTMLElement>('[role=textbox]')?.focus()} />
               </div>
             )}
           </article>
@@ -182,7 +187,7 @@ function ReplyView({ reply: { post: p, to, replies }, starter, targetId, send }:
             {p.authorId === starter && <abbr className="meta op" title="Started this discussion">OP</abbr>}
             <ReplyLink id={p.id} name={name} />
           </div>
-          <p className="prose">{p.body}</p>
+          <DiscussionText body={p.body} />
           <div className="reply__actions">
             <Button variant="link" size="sm" theme="secondary" leftIconName="undo" label="Reply" className="reply__button" aria-label={`Reply to ${name}`} aria-expanded={answering} onClick={() => setEditor(answering ? 'hidden' : 'open')} />
             {replies.length > 0 && (
@@ -222,31 +227,22 @@ function Composer({ label = 'Reply', focus = false, onSend }: { label?: string; 
   const setDrafts = useContext(DraftCount);
   const dirty = !!body.trim();
   const error = lengthError(body, 'reply');
-  const errorId = useId();
+  const [revision, reset] = useState(0);
   useEffect(() => {
     if (!dirty) return;
     setDrafts(n => n + 1);
     return () => setDrafts(n => n - 1);
   }, [dirty, setDrafts]);
-  const [box, setBox] = useState<HTMLTextAreaElement | null>(null);
-  useEffect(() => { if (focus) box?.focus(); }, [focus, box]);
-
   const send = (e: FormEvent) => {
     e.preventDefault();
-    if (dirty && !error) void act(async () => { await onSend(body.trim()); setBody(''); });
+    if (!busy && dirty && !error) void act(async () => { await onSend(body.trim()); setBody(''); reset(n => n + 1); });
   };
   return (
     <form className="composer" onSubmit={send}>
       <Avatar name={me.name} size="sm" decorative />
-      <div className="stack-xs">
-        <Textarea
-          ref={setBox} readOnly={busy} rows={2} autoResize placeholder="Write a reply…" aria-label={label} value={body} onChange={(e) => setBody(e.target.value)}
-          aria-invalid={!!error} aria-describedby={error ? errorId : undefined}
-          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(e); }}
-        />
-        {error && <span id={errorId} role="alert" className="meta">{error}</span>}
+      <DiscussionEditor key={revision} label={label} disabled={busy} onChange={setBody} focus={focus} error={error}>
         <IconButton type="submit" icon="send-solid" label="Post reply" size="sm" theme="primary" variant="solid" shape="circle" disabled={!dirty || !!error} loading={busy} />
-      </div>
+      </DiscussionEditor>
     </form>
   );
 }

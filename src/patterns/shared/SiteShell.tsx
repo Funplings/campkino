@@ -3,6 +3,7 @@ import { Avatar, Button, CommandPalette, Icon, IconButton, SearchInput } from '@
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { NAME } from '../../name';
 import { useStore } from '../../store';
+import { useActivity } from '../../useActivity';
 import { usePhone } from '../../usePhone';
 import logo from '../../assets/camp-kino.png';
 import './SiteShell.css';
@@ -11,12 +12,17 @@ const sections = [
   { href: '#/', routes: ['/', '/search', '/discussion/:id', '/new'], label: 'Home', icon: 'home', iconCurrent: 'home-solid' },
   { href: '#/films', routes: ['/films', '/film/:id/*', '/tmdb/:id'], label: 'Films', icon: 'film', iconCurrent: 'film-solid' },
   { href: '#/watched', routes: ['/watched', '/log'], label: 'Watched', icon: 'checklist', iconCurrent: 'checklist' },
+  { href: '#/activity', routes: ['/activity'], label: 'Activity', icon: 'bell', iconCurrent: 'bell-solid' },
 ] as const;
 
 type Props = { account: (trigger: ReactNode) => ReactNode; children: ReactNode };
 
 export default function SiteShell({ account, children }: Props) {
   const { me } = useStore();
+  const { unread, loading, failed } = useActivity();
+  const count = loading || failed ? 0 : unread.size;
+  const badge = count > 0 && <span className="activity-badge" aria-hidden>{count > 99 ? '99+' : count}</span>;
+  const activityLabel = count ? `Activity, ${count} unread` : 'Activity';
   const { pathname, search } = useLocation();
   const active = sections.find(({ routes }) => routes.some(route => matchPath(route, pathname)))?.href;
   const navigate = useNavigate();
@@ -33,6 +39,15 @@ export default function SiteShell({ account, children }: Props) {
     setOpen(next);
     setQuery(next ? keyword : '');
   };
+
+  const sectionLink = ({ href, label, icon, iconCurrent }: typeof sections[number]) => (
+    <Link key={href} to={href.slice(1)} className={isPhone ? undefined : 'site-shell__link'}
+      aria-label={label === 'Activity' ? activityLabel : undefined}
+      aria-current={href === active ? 'page' : undefined}>
+      <Icon name={href === active ? iconCurrent : icon} size={isPhone ? 'lg' : 'md'} aria-hidden />
+      {label}{label === 'Activity' && badge}
+    </Link>
+  );
 
   return (
     <div className="site-shell">
@@ -55,7 +70,7 @@ export default function SiteShell({ account, children }: Props) {
             <IconButton data-site-search icon="search" label="Search discussions" aria-haspopup="dialog"
               aria-current={searching ? 'page' : undefined} size="md" variant="ghost" theme="neutral"
               onClick={() => changeSearch(true)} />
-          ) : <Link to="/films" className="site-shell__films"><Icon name="film" size="md" aria-hidden />Films</Link>}
+          ) : sections.filter(section => section.href !== '#/').map(sectionLink)}
           {account(
             <Button variant="ghost" className="site-shell__account" aria-label={`Your account, ${me.name}`}>
               <Avatar name={me.name} size="sm" decorative />
@@ -77,11 +92,7 @@ export default function SiteShell({ account, children }: Props) {
       {isPhone && (
         <nav className="site-shell__bar" aria-label="Main">
           <ul className="site-nav-bar" role="list">
-            {sections.map(({ href, label, icon, iconCurrent }) => (
-              <li key={href}><Link to={href.slice(1)} aria-current={href === active ? 'page' : undefined}>
-                <Icon name={href === active ? iconCurrent : icon} size="lg" />{label}
-              </Link></li>
-            ))}
+            {sections.map(section => <li key={section.href}>{sectionLink(section)}</li>)}
           </ul>
         </nav>
       )}

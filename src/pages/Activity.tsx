@@ -1,0 +1,121 @@
+import { Button, IconButton, SegmentedControl } from '@tangible/ui';
+import { useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useDetails, useTitle } from '../components';
+import { ago, dateTime, useStore } from '../store';
+import { posterUrl } from '../tmdb';
+import type { Thread } from '../types';
+import { useActivity, useFollowing } from '../useActivity';
+import './Activity.css';
+
+export function FollowButton({ id }: { id: string }) {
+  const { followed, busy, loading, failed, toggle, retry } = useFollowing();
+  const saved = followed.has(id);
+  return (
+    <Button variant="outline" size="sm" disabled={loading || busy}
+      leftIconName={saved ? 'bookmark-solid' : 'bookmark'} aria-pressed={saved}
+      label={failed ? 'Retry' : saved ? 'Following' : 'Follow'}
+      title={saved ? 'Unfollow discussion' : 'Follow discussion'}
+      onClick={() => failed ? retry() : toggle(id)} />
+  );
+}
+
+function DiscussionItem({ thread, replyId, action, fresh, at, children }: {
+  thread: Thread; replyId?: string; action: string; fresh?: boolean; at: number; children?: ReactNode;
+}) {
+  const { film, filmName } = useStore();
+  const movie = film(thread.filmIds[0]);
+  const link = '/discussion/' + thread.id + (replyId ? '?reply=' + encodeURIComponent(replyId) : '');
+  return (
+    <li className="activity-row" data-unread={fresh || undefined}>
+      <Link className="activity-link" to={link}>
+        <span className="activity-poster" aria-hidden>
+          {movie?.poster ? <img src={posterUrl(movie.poster, 92)} alt="" loading="lazy" /> : movie?.year}
+        </span>
+        <span className="activity-copy">
+          {replyId && <span className="activity-action">{action}{fresh && <strong>New</strong>}</span>}
+          <span className="activity-title">{thread.titleSpoiler ? 'Title hidden (spoilers)' : thread.title}</span>
+          <span className="meta">{filmName(thread.filmIds[0])}</span>
+          {!replyId && <span className="meta">{action}</span>}
+        </span>
+        <time className="meta" dateTime={new Date(at).toISOString()} title={dateTime(at)}>{ago(at)}</time>
+      </Link>
+      {children}
+    </li>
+  );
+}
+
+function More({ onMore }: { onMore: () => void }) {
+  return <Button variant="outline" label="Show more" size="sm" onClick={onMore} />;
+}
+
+export function Activity() {
+  useTitle('Activity');
+  const { items, unread, loading, failed, busy, retry, markRead } = useActivity();
+  const { nameOf } = useStore();
+  const [params, setParams] = useSearchParams();
+  const onlyNew = params.get('filter') === 'unread';
+  const [limit, setLimit] = useState(10);
+  const list = onlyNew ? items.filter(item => unread.has(item.post.id)) : items;
+  const visible = list.slice(0, limit);
+  useDetails(visible.map(({ thread }) => thread.filmIds[0]));
+  return (
+    <div className="activity-page stack">
+      <h1 className="h1 browse-title">Activity</h1>
+      <div className="title-row">
+        <SegmentedControl aria-label="Filter activity" size="sm" variant="outline"
+          value={onlyNew ? 'unread' : 'all'} onValueChange={value => {
+            setLimit(10);
+            setParams(value === 'unread' ? { filter: 'unread' } : {}, { replace: true });
+          }}>
+          <SegmentedControl.Item value="all">All</SegmentedControl.Item>
+          <SegmentedControl.Item value="unread">Unread</SegmentedControl.Item>
+        </SegmentedControl>
+        {!loading && !failed && unread.size > 0 &&
+          <Button variant="link" size="sm" label="Mark all as read" loading={busy}
+            onClick={() => markRead({ add: [...unread] })} />}
+      </div>
+      {loading ? <p role="status">Loading replies…</p> : failed ?
+        <Button variant="outline" onClick={retry} label="Retry loading replies" /> :
+        !list.length ? <p role="status">{onlyNew ? 'You’re all caught up.' : 'Replies to your discussions and comments will appear here.'}</p> :
+        <ul className="activity-list" aria-label="Replies to you">
+          {visible.map(({ post, thread, direct }) => (
+            <DiscussionItem key={post.id} thread={thread} replyId={post.id} at={post.at} fresh={unread.has(post.id)}
+              action={nameOf(post.authorId) + (direct ? ' replied to your comment' : ' replied to your discussion')} />
+          ))}
+        </ul>}
+      {list.length > limit && <More onMore={() => setLimit(limit + 10)} />}
+    </div>
+  );
+}
+
+export function Following() {
+  useTitle('Following');
+  const { data, lastPost } = useStore();
+  const { followed, loading, failed, retry, busy, toggle } = useFollowing();
+  const [limit, setLimit] = useState(10);
+  const threads = data.threads.filter(t => followed.has(t.id)).sort((a, b) => lastPost(b) - lastPost(a));
+  const visible = threads.slice(0, limit);
+  useDetails(visible.map(t => t.filmIds[0]));
+  return (
+    <div className="activity-page stack">
+      <h1 className="h1 browse-title">Following</h1>
+      {loading ? <p role="status">Loading discussions…</p> : failed ?
+        <Button variant="outline" onClick={retry} label="Retry loading discussions" /> :
+        !threads.length ? <p>Choose Follow on a <Link to="/">discussion</Link> to save it here.</p> :
+        <ul className="activity-list" aria-label="Followed discussions">
+          {visible.map(thread => {
+            const count = thread.posts.length - 1;
+            return (
+              <DiscussionItem key={thread.id} thread={thread} at={lastPost(thread)}
+                action={count === 1 ? '1 reply' : `${count} replies`}>
+                <IconButton variant="ghost" icon="bookmark-solid" label="Unfollow discussion" showTooltip
+                  disabled={busy} onClick={() => toggle(thread.id)} />
+              </DiscussionItem>
+            );
+          })}
+        </ul>}
+      {threads.length > limit && <More onMore={() => setLimit(limit + 10)} />}
+    </div>
+  );
+}

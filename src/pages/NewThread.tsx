@@ -1,4 +1,5 @@
-import { Button, Checkbox, Field, Textarea, TextInput } from '@tangible/ui';
+import { DiscussionEditor } from '../DiscussionText';
+import { Button, Checkbox, Field, TextInput } from '@tangible/ui';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { lengthError } from '../textLimits';
@@ -73,12 +74,11 @@ function NewThreadForm({ film, note }: { film: Film; note?: string }) {
           </Field>
           <Checkbox label="Title contains spoilers" checked={titleSpoiler} onCheckedChange={setTitleSpoiler} disabled={busy} />
         </div>
-        <Field error={!!bodyError}>
-          <Field.Label>Body</Field.Label>
-          <Field.Control><Textarea readOnly={busy} rows={8} value={body} onChange={(e) => setBody(e.target.value)} /></Field.Control>
-          {note && <Field.HelperText>Copied from your private notes. Other members will see this text when you post.</Field.HelperText>}
-          {bodyError && <Field.Error>{bodyError}</Field.Error>}
-        </Field>
+        <div className="stack-xs">
+          <strong>Body</strong>
+          <DiscussionEditor label="Body" disabled={busy} initial={note} onChange={setBody} error={bodyError} />
+          {note && <span className="meta">Copied from your private notes. Other members will see this text when you post.</span>}
+        </div>
         <div><Button type="submit" theme="primary" label="Post discussion" loading={busy} /></div>
       </form>
     </Columns>

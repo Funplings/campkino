@@ -1,0 +1,100 @@
+.discussion-text a {
+  color: var(--tui-theme-primary-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.reply-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.formatting { display: flex; flex-wrap: wrap; gap: 1px; }
+.formatting button {
+  display: grid;
+  place-items: center;
+  width: clamp(30px, 8vw, 36px);
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  color: var(--tui-color-fg-muted);
+  border: 0;
+  border-radius: var(--tui-radius-md);
+  font: 600 16px/1 var(--font-body);
+  cursor: pointer;
+}
+.formatting em { font: italic 700 18px/1 Georgia, serif; }
+.formatting button:is(:hover, :focus-visible) {
+  background: var(--tui-color-bg-surface);
+  color: var(--tui-theme-primary-strong);
+}
+.discussion-text :is(p, pre, blockquote, ul, ol) { margin: 0; }
+.discussion-text > :is(p, pre, blockquote, ul, ol) + * { margin-block-start: .65em; }
+.discussion-text :is(ul, ol) { padding-inline-start: 1.6em; }
+.discussion-text ul { list-style: disc; }
+.discussion-text ol { list-style: decimal; }
+.discussion-text blockquote {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--tui-color-border);
+  color: var(--tui-color-fg-muted);
+}
+.discussion-text pre {
+  white-space: pre-wrap;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: .9em;
+}
+.editor-surface .ProseMirror {
+  min-height: 190px;
+  max-height: min(45dvh, 360px);
+  overflow-y: auto;
+  border: 1px solid var(--tui-color-border);
+  background: var(--tui-color-bg);
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.composer .editor-surface .ProseMirror { min-height: 74px; }
+.editor-surface .ProseMirror:focus { outline: 2px solid var(--tui-theme-primary-strong); }
+.editor-surface .ProseMirror:has(> p:only-child > br:only-child):not(:focus)::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  color: var(--tui-color-fg-muted);
+  pointer-events: none;
+}
+.reply-controls > .tui-icon-button { margin-inline-start: auto; }
+.formatting button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--tui-theme-primary-base) 12%, transparent);
+  color: var(--tui-theme-primary-strong);
+}
+.formatting button:disabled { opacity: .45; cursor: default; }
+.quote-icon { font: bold 26px/1 Georgia, serif; transform: translateY(4px); }
+.tui-interface .link-popup {
+  width: min(460px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 16px;
+  border-radius: 14px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 12%);
+}
+.editor-link { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.editor-link label { display: grid; gap: 6px; font-size: 14px; color: var(--tui-color-fg-muted); }
+.editor-link input {
+  min-width: 0;
+  font: 400 16px/1.4 var(--font-body);
+  padding: 9px 10px;
+  color: var(--tui-color-fg);
+  background: var(--tui-color-bg);
+  border: 1px solid var(--tui-color-border);
+  border-radius: 6px;
+}
+.editor-link input:focus { outline: 1px solid var(--tui-theme-primary-strong); }
+.link-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; }
+.link-actions button { border-radius: 999px; }
+.link-actions button:nth-last-child(3) { margin-inline-end: auto; }
+@media (max-width: 480px) {
+  .editor-link { grid-template-columns: minmax(0, 1fr); }
+}

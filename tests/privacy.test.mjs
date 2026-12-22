@@ -23,7 +23,7 @@ const sql = (text) => execFileSync('docker', ['exec', '-i', 'supabase_db_betterb
 
 const run = randomUUID().slice(0, 8);
 const address = (who) => `${who}-${run}@example.test`;
-const TABLES = ['members', 'films', 'threads', 'thread_films', 'posts', 'viewings', 'private_notes', 'film_ratings', 'legacy_film_ratings', 'watchlist', 'talk_flags', 'invites', 'invite_links'];
+const TABLES = ['members', 'films', 'threads', 'thread_films', 'posts', 'viewings', 'private_notes', 'film_ratings', 'legacy_film_ratings', 'watchlist', 'thread_follows', 'reply_reads', 'talk_flags', 'invites', 'invite_links'];
 
 /** Signs in the way that a person does: with the one-time token from the email. */
 async function signIn(who) {
@@ -358,6 +358,26 @@ test('Thread titles default to unmarked and preserve the author’s spoiler choi
       thread_id: id, title: 'Does it end well?', film_ids: [film], body: 'Yes.', title_spoiler: flag,
     }));
     assert.equal(await read(id), flag);
+  }
+});
+
+test('Following and read state are private to the active account', async () => {
+  const id = randomUUID();
+  ok(await bob.from('posts').insert({ id, thread_id: thread, body: 'A response', reply_to: post }));
+  for (const [table, column, value] of [['thread_follows', 'thread_id', thread], ['reply_reads', 'post_id', id]]) {
+    const save = c => c.from(table).upsert([{ [column]: value }], { ignoreDuplicates: true });
+    const list = c => c.from(table).select().eq(column, value);
+    no(await carol.from(table).insert({ [column]: value }), 'non-member writes ' + table);
+    no(await bob.from(table).insert({ member_id: alice.id, [column]: value }), 'writing for another member');
+    ok(await save(alice));
+    ok(await save(alice));
+    no(await list(bob), 'reading another member’s ' + table);
+    no(await bob.from(table).delete().eq(column, value).select(), 'deleting another member’s ' + table);
+    assert.equal(ok(await list(alice)).length, 1);
+    if (table === 'thread_follows') {
+      ok(await alice.from(table).delete().eq(column, value));
+      assert.deepEqual(ok(await list(alice)), []);
+    }
   }
 });
 

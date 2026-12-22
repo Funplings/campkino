@@ -1,5 +1,24 @@
 # Camp Kino changelog
 
+## December 21, 2026 — Replies, followed discussions and rich text
+
+### Catch up on replies
+
+- Open Activity to see replies to discussions you started and direct responses to your comments. The badge counts unread replies. Switch between All and Unread, or mark everything as read.
+- Select a notification to jump to the reply. Replies are marked as read when you see them in the thread. Older replies stay in Activity and start out marked as read.
+- Choose Follow on a discussion to save it privately. Open Following from your account menu to see saved threads in order of latest activity. Following a thread doesn’t notify you about every comment.
+
+### Write posts and replies
+
+- See bold, italics, links, quotes, code blocks, bulleted lists and numbered lists as you write. Markdown shortcuts work in discussions and replies.
+- Highlight text and choose the link icon, or fill in Text and URL in the pop-up. You can enter a domain without typing `https://`, edit a link or unlink it. Images and embeds stay disabled.
+- The reply editor has more space above Post and a compact toolbar on phones.
+
+### Find your way around
+
+- Watched joins Films and Activity in the desktop header. The current section is highlighted in red.
+- Open Profile from the account menu to edit your profile. The duplicate Watched and Edit profile shortcuts are gone.
+
 ## December 21, 2026 — Discussions come home
 
 Home now opens straight to the conversation. You can join in even if you haven’t logged a single film.
