@@ -1,7 +1,8 @@
 import { Button, Checkbox, Chip, SearchInput, Select, useToast } from '@tangible/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { LinkButton, fold, useAllDetails, useAct, useDetails, useTitle } from '../components';
+import { LinkButton, useAllDetails, useAct, useDetails, useTitle } from '../components';
+import { fold } from '../search';
 import { parseCsv } from '../csv';
 import { cleanTags, useStore } from '../store';
 import { posterUrl } from '../tmdb';

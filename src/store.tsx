@@ -289,17 +289,18 @@ export const today = () => isoDay(Date.now());
 export const dateTime = (t: number) =>
   new Date(t).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export function ago(t: number) {
+export function ago(t: number, inline = false) {
+  const phrase = (text: string) => inline ? text : text[0].toUpperCase() + text.slice(1);
   const min = Math.round((Date.now() - t) / 60_000);
-  if (min < 1) return 'Just now';
+  if (min < 1) return phrase('just now');
   if (min < 60) return `${min} min ago`;
   const h = Math.round(min / 60);
   if (h < 24) return h === 1 ? '1 hour ago' : `${h} hours ago`;
   const d = Math.round(h / 24);
-  if (d < 7) return d === 1 ? 'Yesterday' : `${d} days ago`;
-  if (d < 31) { const w = Math.round(d / 7); return w === 1 ? 'Last week' : `${w} weeks ago`; }
-  if (d < 365) { const m = Math.max(1, Math.round(d / 30)); return m === 1 ? 'Last month' : `${m} months ago`; }
-  return new Date(t).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+  if (d < 7) return d === 1 ? phrase('yesterday') : `${d} days ago`;
+  if (d < 31) { const w = Math.round(d / 7); return w === 1 ? phrase('last week') : `${w} weeks ago`; }
+  if (d < 365) { const m = Math.max(1, Math.round(d / 30)); return m === 1 ? phrase('last month') : `${m} months ago`; }
+  return (inline ? 'in ' : '') + new Date(t).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 }
 
 /** "Saw it ..." wording for a viewing date. */

@@ -1,6 +1,7 @@
 import { Avatar, Button, Card, Chip, Combobox, DataTable, Icon, Pager, TextInput, useToast, type ButtonProps, type DataTableProps } from '@tangible/ui';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useHref, useLinkClickHandler } from 'react-router-dom';
+import { fold } from './search';
 import { usePhone } from './usePhone';
 import { NAME } from './name';
 import { ago, cleanTags, dateTime, sameFilm, useStore } from './store';
@@ -160,9 +161,6 @@ export function ThreadTable({ threads, label, films = true, paginate = false, em
     </>
   );
 }
-
-/** Case- and accent-insensitive, so "cleo" finds "Cléo". */
-export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 const TMDB = 'tmdb:';
 
