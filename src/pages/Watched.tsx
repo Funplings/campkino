@@ -1,7 +1,7 @@
 import { Button, Checkbox, Chip, SearchInput, Select, useToast } from '@tangible/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { fold, useAllDetails, useAct, useDetails, useTitle } from '../components';
+import { LinkButton, fold, useAllDetails, useAct, useDetails, useTitle } from '../components';
 import { parseCsv } from '../csv';
 import { cleanTags, useStore } from '../store';
 import { posterUrl } from '../tmdb';
@@ -73,7 +73,7 @@ export function Watched() {
         </Select>
         <Button variant="outline" label="Filter by tag" leftIconName="filter-lines"
           aria-expanded={showTags} onClick={() => setShowTags(!showTags)} />
-        <Button href="#/log" leftIconName="plus" label="Log a film" />
+        <LinkButton to="/log" leftIconName="plus" label="Log a film" />
       </div>
       {showTags && (
         <section className="watched-tags stack-sm" aria-label="Filter by tag">

@@ -1,6 +1,7 @@
 import { Button, Checkbox, Field, Textarea, TextInput } from '@tangible/ui';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useUnsavedChanges } from '../useUnsavedChanges';
 import { Columns, NotFound, Panel, Poster, ThreadLink, useAct, useDetails, useTitle } from '../components';
 import { FilmStep, FilmStepHeader } from './FilmStep';
 import type { Film } from '../types';
@@ -28,6 +29,8 @@ function NewThreadForm({ film, note }: { film: Film; note?: string }) {
   const [titleSpoiler, setTitleSpoiler] = useState(false);
   const [body, setBody] = useState(note ?? '');
   const [tried, setTried] = useState(false);
+  const dirty = !!title.trim() || titleSpoiler || body !== (note ?? '');
+  const { warning, markSaved } = useUnsavedChanges(dirty, 'Leaving now will discard your discussion draft.');
   const existing = threadsFor(film.id);
   const missing = { title: tried && !title.trim(), body: tried && !body.trim() };
 
@@ -35,7 +38,11 @@ function NewThreadForm({ film, note }: { film: Film; note?: string }) {
     e.preventDefault();
     setTried(true);
     if (busy || !title.trim() || !body.trim()) return;
-    void act(async () => navigate(`/discussion/${await addThread(title, film.id, body, titleSpoiler)}`));
+    void act(async () => {
+      const id = await addThread(title, film.id, body, titleSpoiler);
+      markSaved();
+      navigate(`/discussion/${id}`);
+    });
   };
 
   return (
@@ -47,6 +54,7 @@ function NewThreadForm({ film, note }: { film: Film; note?: string }) {
       )}
     >
       <form className="stack" onSubmit={post} noValidate>
+        {warning}
         <FilmStepHeader title="Start a discussion" busy={busy} />
         <div className="film-head">
           <Poster film={film} />

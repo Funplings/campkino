@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState, type PointerEvent } from 'react';
 import { usePhone } from './usePhone';
 import { Button, IconButton, Rating } from '@tangible/ui';
@@ -85,7 +86,7 @@ export function FilmScore({ id }: { id: string }) {
         <ScorePicker inline value={score ?? 0} busy={busy}
           onChange={value => { if (value !== score) void act(() => saveLog(viewing, value)); }} />
       ) : (
-        <p><a href={`#/log?film=${id}`}>Log this film</a> to rate it.</p>
+        <p><Link to={`/log?film=${id}`}>Log this film</Link> to rate it.</p>
       )}
     </section>
   );

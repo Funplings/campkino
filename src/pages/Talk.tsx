@@ -1,6 +1,5 @@
-import { Button } from '@tangible/ui';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { Columns, MemberLink, NotFound, Panel, ThreadTable, useTitle } from '../components';
+import { LinkButton, Columns, MemberLink, NotFound, Panel, ThreadTable, useTitle } from '../components';
 import { sawWhen, useStore, useFilmViewings } from '../store';
 
 /** Where you land after logging a film: the conversation to join, or the one to start. */
@@ -19,7 +18,7 @@ export function Talk() {
     : myLog(id);
   const threads = threadsFor(id);
   const people = viewers.filter(v => v.memberId !== me.id);
-  const start = mine?.note ? `#/new?log=${mine.id}` : `#/new?film=${id}`;
+  const start = mine?.note ? `/new?log=${mine.id}` : `/new?film=${id}`;
 
   return (
     <>
@@ -49,7 +48,7 @@ export function Talk() {
         )}
         <Panel
           title={mine?.note ? 'Start a discussion from your notes' : 'Start a discussion'}
-          foot={<Button href={start} label="Start a discussion" theme="primary" variant={threads.length ? 'outline' : 'solid'} />}
+          foot={<LinkButton to={start} label="Start a discussion" theme="primary" variant={threads.length ? 'outline' : 'solid'} />}
         >
           <p className="prose">{mine?.note || `${threads.length ? 'Ask something new' : 'No one has started a discussion yet. Ask the first question'} about ${f.title}.`}</p>
         </Panel>

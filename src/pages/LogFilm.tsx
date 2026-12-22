@@ -1,6 +1,7 @@
 import { Button, DatePicker, Field, Textarea } from '@tangible/ui';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useUnsavedChanges } from '../useUnsavedChanges';
 import { NotFound, Poster, TagsInput, useAct, useDetails, useTitle } from '../components';
 import { FilmStep, FilmStepHeader } from './FilmStep';
 import { ScorePicker } from '../FilmScore';
@@ -33,11 +34,16 @@ function LogForm({ film, editing }: { film: Film; editing?: Log }) {
   useDetails([film.id]);
 
   const [viewingId] = useState(() => editing?.id ?? crypto.randomUUID());
-  const [date, setDate] = useState(editing?.date ?? today());
+  const [initialDate] = useState(() => editing?.date ?? today());
+  const [date, setDate] = useState(initialDate);
   const [note, setNote] = useState(editing?.note ?? '');
   const [tags, setTags] = useState(editing?.tags ?? []);
   const [tagText, setTagText] = useState('');
   const [rating, setRating] = useState<number>();
+  const dirty = date !== initialDate || note !== (editing?.note ?? '') || !!tagText.trim()
+    || (rating !== undefined && rating !== (editing?.score ?? 0))
+    || tags.length !== (editing?.tags.length ?? 0) || tags.some((tag, i) => tag !== editing?.tags[i]);
+  const { warning, markSaved } = useUnsavedChanges(dirty, 'Leaving now will discard your unsaved film log changes.');
   const validFilm = !!film.tmdbId || !!editing;
 
   const save = (e: FormEvent) => {
@@ -48,6 +54,7 @@ function LogForm({ film, editing }: { film: Film; editing?: Log }) {
         { id: viewingId, filmId: film.id, date, note, tags: cleanTags([...tags, tagText]) },
         rating === undefined && editing ? undefined : rating || null,
       );
+      markSaved();
       navigate(editing ? `/film/${film.id}?logs=1` : `/film/${film.id}/talk`, {
         replace: true, state: { viewingId },
       });
@@ -56,6 +63,7 @@ function LogForm({ film, editing }: { film: Film; editing?: Log }) {
 
   return (
     <form className="stack form" onSubmit={save} noValidate>
+      {warning}
       <FilmStepHeader title={editing ? 'Edit film log' : 'Log a film'} busy={busy} />
 
       <div className="log-details">

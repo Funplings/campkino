@@ -1,7 +1,8 @@
 import { Button, Field, Textarea, TextInput, useToast } from '@tangible/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useBlocker, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useUnsavedChanges } from '../useUnsavedChanges';
 import { useAct, useDetails, useFilmOptions, useTitle } from '../components';
 import { FavoritePosters } from './FavoritePosters';
 import { useStore } from '../store';
@@ -39,7 +40,7 @@ function FavoriteDialog({ current, onPick, onCancel }: {
   };
 
   return (
-    <dialog className="favorite-dialog" ref={dialog} aria-labelledby="favorite-title" onCancel={onCancel}>
+    <dialog className="site-dialog" ref={dialog} aria-labelledby="favorite-title" onCancel={onCancel}>
       <div className="stack-sm">
         <h2 id="favorite-title">Choose film</h2>
         {current && <p>{filmName(current)}</p>}
@@ -73,29 +74,13 @@ export function Profile() {
   useDetails(favorites.filter(id => id !== null));
   useTitle('Edit profile');
   const dirty = bio !== me.bio || favorites.some((id, i) => id !== (me.favorites?.[i] ?? null));
-  const saved = useRef(false);
-  const blocker = useBlocker(() => dirty && !saved.current);
-  const warning = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (blocker.state === 'blocked') warning.current?.showModal();
-    else warning.current?.close();
-  }, [blocker.state]);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      if (saved.current) return;
-      e.preventDefault();
-      e.returnValue = true;
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  const { warning, markSaved } = useUnsavedChanges(dirty, 'Leaving now will discard your unsaved profile changes.');
 
   const save = (e: FormEvent) => {
     e.preventDefault();
     void act(async () => {
       await saveProfile(bio, favorites);
-      saved.current = true;
+      markSaved();
       navigate(`/member/${me.id}`);
     });
   };
@@ -118,17 +103,7 @@ export function Profile() {
           <Button type="button" onClick={() => navigate(`/member/${me.id}`)} label="Cancel" variant="ghost" disabled={busy} />
         </div>
       </form>
-      <dialog ref={warning} className="favorite-dialog" aria-labelledby="discard-title"
-        onCancel={() => blocker.reset?.()}>
-        <div className="stack">
-          <h2 id="discard-title">Discard changes?</h2>
-          <p>Leaving now will discard your unsaved profile changes.</p>
-          <div className="row">
-            <Button type="button" label="Keep editing" variant="outline" onClick={() => blocker.reset?.()} />
-            <Button type="button" label="Discard changes" onClick={() => blocker.proceed?.()} />
-          </div>
-        </div>
-      </dialog>
+      {warning}
       {slot !== null && <FavoriteDialog current={favorites[slot]} onCancel={() => setSlot(null)}
         onPick={id => {
           const next = [...favorites];

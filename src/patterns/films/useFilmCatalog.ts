@@ -45,7 +45,7 @@ export function useFilmCatalog(
     if (known && unseen && hasSeen?.(known)) continue;
     matches.push(known ?? {
       id: `tmdb:${t.tmdbId}`, tmdbId: t.tmdbId, title: t.title, year: t.year, people: [],
-      href: `#/tmdb/${t.tmdbId}`, poster: t.poster ? posterUrl(t.poster, 342) : undefined,
+      href: `/tmdb/${t.tmdbId}`, poster: t.poster ? posterUrl(t.poster, 342) : undefined,
     });
   }
   // Keep TMDB relevance for search and discovery. Community sorts start with our own films.

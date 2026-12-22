@@ -375,3 +375,20 @@ form.lab__main > :first-child { flex: 1; min-width: 0; width: auto; }
     --tui-toast-inset: var(--tui-spacing-md);
   }
 }
+
+.site-dialog {
+  width: min(440px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 20px;
+  background: var(--tui-color-bg);
+  color: var(--tui-color-fg);
+  border: 1px solid var(--tui-color-divider);
+  border-radius: 14px;
+  font-size: 14px;
+}
+.site-dialog::backdrop { background: rgb(0 0 0 / 42%); }
+.site-dialog .row { justify-content: flex-end; }
+.site-dialog h2 { font: 600 16px/1.4 var(--font-heading); margin: 0; }
+@media (max-width: 380px) {
+  .site-dialog .row > button { flex: 1 1 100%; }
+}

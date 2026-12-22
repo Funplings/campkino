@@ -38,7 +38,7 @@ export function Films() {
         title: f.title,
         score: scores.get(f.id),
         year: f.year,
-        href: `#/film/${f.id}`,
+        href: `/film/${f.id}`,
         poster: f.poster ? posterUrl(f.poster, 342) : undefined,
         genres: f.genres,
         country: f.country,

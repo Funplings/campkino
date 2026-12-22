@@ -1,6 +1,6 @@
-import { Button, Pager, SegmentedControl, Select } from '@tangible/ui';
+import { Pager, SegmentedControl, Select } from '@tangible/ui';
 import { Link, useSearchParams } from 'react-router-dom';
-import { FilmLinks, fold, MemberLink, ThreadLink, useDetails, useTitle } from '../components';
+import { LinkButton, FilmLinks, fold, MemberLink, ThreadLink, useDetails, useTitle } from '../components';
 import { ago, dateTime, useStore } from '../store';
 import { usePhone } from '../usePhone';
 import { Shelf } from './FilmShelves';
@@ -54,8 +54,8 @@ export function Home() {
       <div className="title-row home-heading">
         <h1 className="h1 browse-title">Discussions</h1>
         <div className="home-actions">
-          <Button href="#/log" label="Log a film" variant="outline" leftIconName="plus" />
-          <Button href="#/new" label="New discussion" leftIconName="edit-solid" />
+          <LinkButton to="/log" label="Log a film" variant="outline" leftIconName="plus" />
+          <LinkButton to="/new" label="New discussion" leftIconName="edit-solid" />
         </div>
       </div>
       {query && <div className="title-row home-results">

@@ -54,18 +54,6 @@ a.profile-film:hover { outline: 2px solid var(--tui-theme-primary-strong); }
 .profile-edit .profile-film { width: 100%; padding: 0; border: 0; cursor: pointer; }
 .profile-edit .profile-film:has(span) { border: 1px dashed var(--tui-color-border-control); font-size: 28px; }
 .profile-edit .profile-film:hover { outline: 2px solid var(--tui-theme-primary-strong); }
-.favorite-dialog {
-  width: min(440px, calc(100% - 32px));
-  box-sizing: border-box;
-  padding: 20px;
-  background: var(--tui-color-bg);
-  color: var(--tui-color-fg);
-  border: 1px solid var(--tui-color-divider);
-  border-radius: 14px;
-  font-size: 14px;
-}
-.favorite-dialog::backdrop { background: rgb(0 0 0 / 42%); }
-.favorite-dialog .row { justify-content: flex-end; }
 .favorite-results { overflow-y: auto; max-height: 40dvh; }
 .favorite-results button {
   display: block;

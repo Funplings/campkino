@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { Icon } from '@tangible/ui';
 import type { Film } from './film';
 import './FilmCard.css';
@@ -38,9 +39,9 @@ export default function FilmCard({ film, onOpen, layout = 'poster' }: FilmCardPr
         )}
       </span>
       <span className="film-card__body">
-        <a className="film-card__title" href={film.href} onClick={onOpen}>
+        <Link className="film-card__title" to={film.href} onClick={onOpen}>
           {film.title}
-        </a>
+        </Link>
         <span className="film-card__facts">
           <span>
             {film.year}

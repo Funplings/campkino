@@ -1,6 +1,6 @@
-import { Avatar, Button, Card, Chip, Combobox, DataTable, Icon, Pager, TextInput, useToast, type DataTableProps } from '@tangible/ui';
+import { Avatar, Button, Card, Chip, Combobox, DataTable, Icon, Pager, TextInput, useToast, type ButtonProps, type DataTableProps } from '@tangible/ui';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useHref, useLinkClickHandler } from 'react-router-dom';
 import { usePhone } from './usePhone';
 import { NAME } from './name';
 import { ago, cleanTags, dateTime, sameFilm, useStore } from './store';
@@ -22,6 +22,11 @@ export function useAct(failure = 'This was not saved. Try again.') {
     setBusy(false);
   };
   return { busy, act };
+}
+
+/** Internal anchors must go through the router for Back to trigger draft protection. */
+export function LinkButton({ to, ...props }: { to: string } & Pick<ButtonProps, 'label' | 'leftIconName' | 'variant' | 'size' | 'theme'>) {
+  return <Button {...props} href={useHref(to)} onClick={useLinkClickHandler(to)} />;
 }
 
 export function Columns({ children, side }: { children: ReactNode; side: ReactNode }) {
@@ -280,7 +285,7 @@ export function TagsInput({ tags, onTags, text, onText, ...aria }: PickerAria & 
 }
 
 /** Opens the films that you gave this tag. */
-export const tagLink = (tag: string) => `#/watched?tag=${encodeURIComponent(tag)}`;
+export const tagLink = (tag: string) => `/watched?tag=${encodeURIComponent(tag)}`;
 
 /** Films that we asked about and got no answer for yet. */
 const asked = new Set<string>();
@@ -331,7 +336,7 @@ export function NotFound({ what }: { what: string }) {
   return (
     <div className="stack">
       <h1 className="h1">{what} was not found</h1>
-      <div><Button href="#/" label="Back to discussions" variant="outline" /></div>
+      <div><LinkButton to="/" label="Back to discussions" variant="outline" /></div>
     </div>
   );
 }
