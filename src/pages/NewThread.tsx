@@ -1,7 +1,7 @@
 import { Button, Checkbox, Field, Textarea, TextInput } from '@tangible/ui';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Columns, NotFound, Panel, Poster, useAct, useDetails, useTitle } from '../components';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Columns, NotFound, Panel, Poster, ThreadLink, useAct, useDetails, useTitle } from '../components';
 import { FilmStep, FilmStepHeader } from './FilmStep';
 import type { Film } from '../types';
 import { useStore } from '../store';
@@ -42,7 +42,7 @@ function NewThreadForm({ film, note }: { film: Film; note?: string }) {
     <Columns
       side={existing.length > 0 && (
         <Panel title="Already being discussed">
-          <ul className="list">{existing.slice(0, 5).map((t) => <li key={t.id}><Link to={`/discussion/${t.id}`}>{t.title}</Link></li>)}</ul>
+          <ul className="list">{existing.slice(0, 5).map((t) => <li key={t.id}><ThreadLink thread={t} /></li>)}</ul>
         </Panel>
       )}
     >

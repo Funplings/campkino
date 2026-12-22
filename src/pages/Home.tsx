@@ -1,6 +1,6 @@
 import { Button, Pager, SegmentedControl, Select } from '@tangible/ui';
 import { Link, useSearchParams } from 'react-router-dom';
-import { FilmLinks, fold, MemberLink, useDetails, useTitle } from '../components';
+import { FilmLinks, fold, MemberLink, ThreadLink, useDetails, useTitle } from '../components';
 import { ago, dateTime, useStore } from '../store';
 import { usePhone } from '../usePhone';
 import { Shelf } from './FilmShelves';
@@ -107,9 +107,7 @@ export function Home() {
                   )}
                 </div>
                 <div className="home-summary">
-                  <Link className="home-topic" to={`/discussion/${thread.id}`}>
-                    {thread.titleSpoiler ? 'Title hidden (spoilers)' : thread.title}
-                  </Link>
+                  <ThreadLink className="home-topic" thread={thread} />
                   <div className="meta home-byline">
                     <span><FilmLinks ids={thread.filmIds} /></span>
                     <span>By <MemberLink id={thread.posts[0].authorId} /></span>

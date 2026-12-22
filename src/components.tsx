@@ -59,6 +59,15 @@ export function FilmLinks({ ids }: { ids: string[] }) {
   return <>{ids.map((id, i) => <span key={id}>{i > 0 && ' + '}<Link to={`/film/${id}`}>{filmName(id)}</Link></span>)}</>;
 }
 
+/** Keep marked titles out of every list, including link text for screen readers. */
+export function ThreadLink({ thread, className }: { thread: Thread; className?: string }) {
+  return (
+    <Link to={`/discussion/${thread.id}`} className={className}>
+      {thread.titleSpoiler ? 'Title hidden (spoilers)' : thread.title}
+    </Link>
+  );
+}
+
 const MAX_POSTERS = 3;
 
 const postedOn = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -103,7 +112,7 @@ export function ThreadTable({ threads, label, films = true, paginate = false, em
           )}
           <div className="thread-cell__text">
             {films && !phone && <div className="thread-films"><FilmLinks ids={t.filmIds} /></div>}
-            <Link to={`/discussion/${t.id}`} className="thread-title">{t.title}</Link>
+            <ThreadLink thread={t} className="thread-title" />
             <div className="meta thread-author">
               <MemberLink id={t.posts[0].authorId} avatar />
               {phone && !films ? <ThreadDate at={t.posts[0].at} /> : <span className="thread-date">{dateTime(t.posts[0].at)}</span>}
