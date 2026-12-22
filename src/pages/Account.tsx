@@ -1,8 +1,9 @@
 import { Button, Field, Textarea, TextInput, useToast } from '@tangible/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAct, useTitle } from '../components';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useBlocker, useNavigate } from 'react-router-dom';
+import { useAct, useDetails, useFilmOptions, useTitle } from '../components';
+import { FavoritePosters } from './FavoritePosters';
 import { useStore } from '../store';
 import { forgetInviteCode } from '../invite';
 import { must, supabase } from '../supabase';
@@ -11,42 +12,133 @@ export const EMAIL = /^\S+@\S+\.\S+$/;
 /** The database refuses a second member with the same name. */
 export const nameTaken = (e: unknown) => (e as { code?: string })?.code === '23505';
 
+function FavoriteDialog({ current, onPick, onCancel }: {
+  current: string | null; onPick: (id: string | null) => void; onCancel: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const { filmName } = useStore();
+  const [query, setQuery] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const { options, choose, status } = useFilmOptions(query.trim());
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+
+  const select = async (id: string) => {
+    setBusy(true);
+    try {
+      const chosen = await choose(id);
+      if (dialog.current?.open) onPick(chosen);
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <dialog className="favorite-dialog" ref={dialog} aria-labelledby="favorite-title" onCancel={onCancel}>
+      <div className="stack-sm">
+        <h2 id="favorite-title">Choose film</h2>
+        {current && <p>{filmName(current)}</p>}
+        <TextInput type="search" aria-label="Search for a film" placeholder="Search for a film"
+          value={query} onChange={e => { setQuery(e.target.value); setFailed(false); }} />
+        {failed && <p role="alert">Could not add this film. Try again.</p>}
+        {query.trim() && <div className="favorite-results" key={query}>
+          {options.map(option => (
+            <button type="button" key={option.id} disabled={busy} onClick={() => void select(option.id)}>
+              {option.label}
+            </button>
+          ))}
+          {status && <p role="status">{status}</p>}
+        </div>}
+        <div className="row">
+          {current && <Button type="button" variant="ghost" label="Remove film" disabled={busy} onClick={() => onPick(null)} />}
+          <Button type="button" variant="outline" label="Cancel" onClick={onCancel} />
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
 export function Profile() {
   const { me, saveProfile } = useStore();
   const navigate = useNavigate();
   const { busy, act } = useAct();
-  const [name, setName] = useState(me.name);
   const [bio, setBio] = useState(me.bio);
-  const [error, setError] = useState('');
+  const [favorites, setFavorites] = useState(() => Array.from({ length: 4 }, (_, i) => me.favorites?.[i] ?? null));
+  const [slot, setSlot] = useState<number | null>(null);
+  useDetails(favorites.filter(id => id !== null));
   useTitle('Edit profile');
+  const dirty = bio !== me.bio || favorites.some((id, i) => id !== (me.favorites?.[i] ?? null));
+  const saved = useRef(false);
+  const blocker = useBlocker(() => dirty && !saved.current);
+  const warning = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (blocker.state === 'blocked') warning.current?.showModal();
+    else warning.current?.close();
+  }, [blocker.state]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      if (saved.current) return;
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   const save = (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) { setError('Enter a name.'); return; }
     void act(async () => {
-      try { await saveProfile(name, bio); } catch (x) {
-        if (!nameTaken(x)) throw x;
-        setError('Someone has this name. Choose another.');
-        return;
-      }
+      await saveProfile(bio, favorites);
+      saved.current = true;
       navigate(`/member/${me.id}`);
     });
   };
 
   return (
-    <form className="stack form" onSubmit={save} noValidate>
-      <h1 className="h1">Edit profile</h1>
-      <Field error={!!error}>
-        <Field.Label>Name</Field.Label>
-        <Field.Control><TextInput value={name} maxLength={40} onChange={(e) => { setName(e.target.value); setError(''); }} /></Field.Control>
-        {error && <Field.Error>{error}</Field.Error>}
-      </Field>
-      <Field>
-        <Field.Label>About you</Field.Label>
-        <Field.Control><Textarea rows={3} value={bio} maxLength={300} onChange={(e) => setBio(e.target.value)} /></Field.Control>
-      </Field>
-      <div><Button type="submit" theme="primary" label="Save" loading={busy} /></div>
-    </form>
+    <div className="profile-edit">
+      <form className="stack form" onSubmit={save}>
+        <h1 className="h1">Edit profile</h1>
+        <Field>
+          <Field.Label>About you</Field.Label>
+          <Field.Control><Textarea rows={3} value={bio} maxLength={300} onChange={e => setBio(e.target.value)} /></Field.Control>
+        </Field>
+        <section className="stack-sm" aria-label="Favorite films">
+          <h2>Favorite films</h2>
+          <p className="light">Drag posters to reorder or use the left and right arrow keys.</p>
+          <FavoritePosters films={favorites} onMove={setFavorites} onChoose={setSlot} />
+        </section>
+        <div className="row">
+          <Button type="submit" theme="primary" label="Save" loading={busy} />
+          <Button type="button" onClick={() => navigate(`/member/${me.id}`)} label="Cancel" variant="ghost" disabled={busy} />
+        </div>
+      </form>
+      <dialog ref={warning} className="favorite-dialog" aria-labelledby="discard-title"
+        onCancel={() => blocker.reset?.()}>
+        <div className="stack">
+          <h2 id="discard-title">Discard changes?</h2>
+          <p>Leaving now will discard your unsaved profile changes.</p>
+          <div className="row">
+            <Button type="button" label="Keep editing" variant="outline" onClick={() => blocker.reset?.()} />
+            <Button type="button" label="Discard changes" onClick={() => blocker.proceed?.()} />
+          </div>
+        </div>
+      </dialog>
+      {slot !== null && <FavoriteDialog current={favorites[slot]} onCancel={() => setSlot(null)}
+        onPick={id => {
+          const next = [...favorites];
+          const previous = id ? next.indexOf(id) : -1;
+          if (previous >= 0) next[previous] = next[slot];
+          next[slot] = id;
+          setFavorites(next);
+          setSlot(null);
+        }} />}
+    </div>
   );
 }
 

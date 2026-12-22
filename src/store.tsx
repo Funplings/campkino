@@ -47,12 +47,15 @@ const loadFilms = async () => (await rows('films', '*')).map(toFilm);
 const loadMine = async (me: string) => (await rows('viewings', '*, private_notes(body, tags)', { member_id: me })).map(toLog);
 async function loadTalk() {
   const [members, threads, ratings] = await Promise.all([
-    rows('members', 'id, name, bio, owner'),
+    rows('members', 'id, name, bio, owner, favorite_1, favorite_2, favorite_3, favorite_4'),
     rows('threads', 'id, title, title_spoiler, thread_films(film_id, position), posts(id, author_id, body, reply_to, created_at)'),
     rows('film_ratings', '*'),
   ]);
   return {
-    members: members as Member[],
+    members: members.map((m): Member => ({
+      id: m.id, name: m.name, bio: m.bio, owner: m.owner,
+      favorites: [m.favorite_1, m.favorite_2, m.favorite_3, m.favorite_4],
+    })),
     ratings: ratings.map((r): FilmRating => ({ memberId: r.member_id, filmId: r.film_id, score: r.score })),
     threads: threads.filter((t) => t.posts.length).map((t): Thread => ({
       id: t.id, title: t.title, titleSpoiler: t.title_spoiler,
@@ -82,7 +85,7 @@ export type Actions = {
   addPost: (threadId: string, body: string, replyTo?: string) => Promise<string>;
   /** Adds viewings that you did not log yet. Returns how many were new. */
   importLogs: (entries: Imported[]) => Promise<number>;
-  saveProfile: (name: string, bio: string) => Promise<void>;
+  saveProfile: (bio: string, favorites: (string | null)[]) => Promise<void>;
   /** Who saw this film, or what this person saw. */
   viewings: (where: Where) => Promise<Log[]>;
   /** Only in the demo. */
@@ -178,8 +181,12 @@ function useActions(me: Member): Actions {
         await reload('films', 'mine', 'viewings');
         return added;
       },
-      saveProfile: async (name, bio) => {
-        await must(supabase.from('members').update({ name: name.trim(), bio: bio.trim() }).eq('id', me.id));
+      saveProfile: async (bio, favorites) => {
+        await must(supabase.from('members').update({
+          bio: bio.trim(),
+          favorite_1: favorites[0] ?? null, favorite_2: favorites[1] ?? null,
+          favorite_3: favorites[2] ?? null, favorite_4: favorites[3] ?? null,
+        }).eq('id', me.id));
         await reload('talk');
       },
       viewings: async (where) => (await rows('viewings', '*', where)).map(toLog),
@@ -220,7 +227,7 @@ export function StoreProvider({ userId, newcomer, failed, children }: {
   const missing = useMemo(() => {
     const known = new Set(films.data?.map((f) => f.id));
     return talk.data && films.data
-      ? talk.data.threads.flatMap((t) => t.filmIds).filter((id) => !known.has(id)).join()
+      ? [...talk.data.threads.flatMap(t => t.filmIds), ...talk.data.members.flatMap(m => m.favorites?.filter(id => id !== null) ?? [])].filter((id) => !known.has(id)).join()
       : '';
   }, [films.data, talk.data]);
   useEffect(() => { if (missing) void cache.invalidateQueries({ queryKey: ['films'] }); }, [missing, cache]);

@@ -49,6 +49,8 @@ export const SITE: Scheme = {
   },
 };
 
+export const colorLabEnabled = import.meta.env.DEV && import.meta.env.LOCAL_DB;
+
 const COLORS = 'film-forum-colors', SAVED = 'film-forum-color-schemes', LOOK = 'film-forum-look';
 
 function read<T>(key: string, otherwise: T): T {
@@ -88,7 +90,7 @@ export function toCss(scheme: Scheme) {
   return rules('light') + rules('dark');
 }
 
-export function applyColors(scheme = loadColors(), look = loadLook()) {
+export function applyColors(scheme = colorLabEnabled ? loadColors() : SITE, look: Look = colorLabEnabled ? loadLook() : 'auto') {
   let sheet = document.getElementById('color-scheme');
   if (!sheet) {
     sheet = document.createElement('style');

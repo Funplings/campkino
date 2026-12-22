@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1859 248 300 300">
+  <mask id="holes">
+    <ellipse cx="2009" cy="398" rx="139" ry="146" fill="white"/>
+    <circle cx="2009" cy="310" r="35"/>
+    <circle cx="1934" cy="370" r="35"/>
+    <circle cx="2085" cy="370" r="35"/>
+    <circle cx="1961" cy="469" r="35"/>
+    <circle cx="2061" cy="469" r="35"/>
+    <circle cx="2009" cy="398" r="12"/>
+  </mask>
+  <rect x="1859" y="248" width="300" height="300" fill="#b50000" mask="url(#holes)"/>
+</svg>
