@@ -85,6 +85,11 @@ a { color: var(--tui-theme-primary-strong); text-underline-offset: 0.2em; }
 .thread-cell__mobile { display: none; }
 .thread-author { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tui-spacing-xs); --tui-avatar-size: 24px; }
 .thread-author .member-link { min-width: 0; overflow-wrap: anywhere; }
+.category-casual {
+  --tui-chip-bg: #ffdb64;
+  --tui-chip-border: var(--tui-chip-bg);
+  --tui-chip-fg: #382900;
+}
 .thread-replies .tui-chip__text { display: inline-flex; align-items: center; gap: 4px; line-height: 1; }
 @media (min-width: 768px) {
   .thread-cell { gap: var(--tui-spacing-md); }

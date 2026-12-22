@@ -100,7 +100,7 @@ export function SubjectLink({ thread }: { thread: Thread }) {
 
 export function CategoryChip({ category }: { category: Thread['category'] }) {
   const serious = category === 'serious';
-  return <Chip size="xs" variant="solid" theme={serious ? 'danger' : 'info'}>
+  return <Chip size="xs" variant="solid" theme={serious ? 'danger' : 'warning'} className={serious ? undefined : 'category-casual'}>
     {serious ? 'Serious' : 'Casual'}
   </Chip>;
 }
