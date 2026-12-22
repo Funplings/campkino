@@ -1,0 +1,3 @@
+/* Leave room above a linked reply for the sticky site header and breadcrumbs. */
+.reply article { scroll-margin-block-start: calc(var(--page-sticky-top, 0px) + 5rem); }
+.post__head .reply__link { margin-inline-start: auto; }

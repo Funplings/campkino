@@ -1,9 +1,10 @@
-import { Avatar, Button, Card, Dropdown, IconButton, Textarea } from '@tangible/ui';
-import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Avatar, Button, Card, Dropdown, IconButton, Textarea, useToast } from '@tangible/ui';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { FilmLinks, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
 import { ago, useStore } from '../store';
 import type { Post, Thread } from '../types';
+import './Thread.css';
 
 /** `to` is the post that this answers, when the layout does not show it. */
 type Reply = { post: Post; to?: Post; replies: Reply[] };
@@ -30,18 +31,30 @@ export function ThreadPage() {
 
 function ThreadView({ t }: { t: Thread }) {
   const { film, addPost } = useStore();
-  const [newId, setNewId] = useState<string>();
+  const { search, key } = useLocation();
+  const [targetId, setTargetId] = useState<string>();
   const [newestFirst, setNewestFirst] = useState(false);
   useTitle(t.title);
   useDetails(t.filmIds);
 
   useEffect(() => {
-    if (newId) document.getElementById(`post-${newId}`)?.scrollIntoView({ block: 'center' });
-  }, [newId]);
+    setTargetId(new URLSearchParams(search).get('reply') || undefined);
+  }, [search, key]);
+
+  // Let the route reset its scroll position and collapsed parents reopen first.
+  useEffect(() => {
+    if (!targetId) return;
+    const frame = requestAnimationFrame(() => {
+      const post = document.getElementById(`post-${targetId}`);
+      post?.focus({ preventScroll: true });
+      post?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [targetId, key]);
 
   const { opener, replies } = arrange(t);
   const count = t.posts.length - 1;
-  const send = (replyTo?: string) => async (body: string) => setNewId(await addPost(t.id, body, replyTo));
+  const send = (replyTo?: string) => async (body: string) => setTargetId(await addPost(t.id, body, replyTo));
 
   return (
     <div className="discussion-page stack">
@@ -83,7 +96,7 @@ function ThreadView({ t }: { t: Thread }) {
                   </Dropdown.Content>
                 </Dropdown>
               </div>
-              {(newestFirst ? [...replies].reverse() : replies).map((r) => <ReplyView key={r.post.id} reply={r} starter={opener.authorId} newId={newId} send={send} />)}
+              {(newestFirst ? [...replies].reverse() : replies).map((r) => <ReplyView key={r.post.id} reply={r} starter={opener.authorId} targetId={targetId} send={send} />)}
             </section>
             <div className="thread__part"><Composer onSend={send()} /></div>
           </>
@@ -97,10 +110,35 @@ type Send = (replyTo?: string) => (body: string) => Promise<void>;
 
 const total = (replies: Reply[]): number => replies.reduce((n, r) => n + 1 + total(r.replies), 0);
 
-function ReplyView({ reply: { post: p, to, replies }, starter, newId, send }: { reply: Reply; starter: string; newId?: string; send: Send }) {
+function ReplyLink({ id, name }: { id: string; name: string }) {
+  const { toast } = useToast();
+  const { pathname } = useLocation();
+  // Keep only the discussion and reply. The page URL may still carry sign-in parameters.
+  const href = `${location.origin}${location.pathname}#${pathname}?reply=${encodeURIComponent(id)}`;
+  const copy = async (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    try {
+      await navigator.clipboard.writeText(href);
+      toast({ theme: 'success', title: 'Reply link copied' });
+    } catch {
+      toast({ theme: 'danger', title: 'Copy the link by right-clicking or holding the link icon.' });
+    }
+  };
+  return (
+    <IconButton icon="link" href={href} className="reply__link" title="Copy link to reply"
+      label={`Copy link to reply by ${name}`} onClick={copy} />
+  );
+}
+
+function ReplyView({ reply: { post: p, to, replies }, starter, targetId, send }: { reply: Reply; starter: string; targetId?: string; send: Send }) {
   const { nameOf, member, me } = useStore();
   const [answering, setAnswering] = useState(false);
   const [open, setOpen] = useState(true);
+  const children = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (targetId && children.current?.contains(document.getElementById(`post-${targetId}`))) setOpen(true);
+  }, [targetId]);
   const name = nameOf(p.authorId);
   const hidden = total(replies);
   return (
@@ -109,11 +147,15 @@ function ReplyView({ reply: { post: p, to, replies }, starter, newId, send }: { 
       {/* The line is a large target for the mouse. Keyboard users have the button below the post. */}
       {replies.length > 0 && open && <button type="button" className="reply__line" tabIndex={-1} aria-hidden title="Hide replies" onClick={() => setOpen(false)} />}
       <div className="stack">
-        <article id={`post-${p.id}`} className={`stack-xs${p.id === newId ? ' post--new' : ''}`}>
+        <article tabIndex={-1} id={`post-${p.id}`} className={`stack-xs${p.id === targetId ? ' post--new' : ''}`}>
           <div className="post__head">
             <MemberLink id={p.authorId} />
-            <span className="meta">{ago(p.at)}{to && `, replying to ${to.authorId === me.id ? 'you' : nameOf(to.authorId)}`}</span>
+            <span className="meta">
+              {ago(p.at)}
+              {to && <>, <Link to={`?reply=${encodeURIComponent(to.id)}`}>replying to {to.authorId === me.id ? 'you' : nameOf(to.authorId)}</Link></>}
+            </span>
             {p.authorId === starter && <abbr className="meta op" title="Started this discussion">OP</abbr>}
+            <ReplyLink id={p.id} name={name} />
           </div>
           <p className="prose">{p.body}</p>
           <div className="reply__actions">
@@ -130,7 +172,13 @@ function ReplyView({ reply: { post: p, to, replies }, starter, newId, send }: { 
             <Composer focus={answering} label={`Reply to ${name}`} onSend={async (body) => { await send(p.id)(body); setAnswering(false); setOpen(true); }} />
           </div>
         </article>
-        {open && replies.map((r) => <ReplyView key={r.post.id} reply={r} starter={starter} newId={newId} send={send} />)}
+        {replies.length > 0 && (
+          <div hidden={!open} ref={children}>
+            <div className="stack">
+              {replies.map((r) => <ReplyView key={r.post.id} reply={r} starter={starter} targetId={targetId} send={send} />)}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -152,7 +200,7 @@ function Composer({ label = 'Reply', focus = false, onSend }: { label?: string; 
       <Avatar name={me.name} size="sm" decorative />
       <div className="stack-xs">
         <Textarea
-          ref={setBox} rows={2} autoResize aria-label={label} value={body} onChange={(e) => setBody(e.target.value)}
+          ref={setBox} readOnly={busy} rows={2} autoResize aria-label={label} value={body} onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(e); }}
         />
         <IconButton type="submit" icon="send-solid" label="Post reply" size="sm" theme="primary" variant="solid" shape="circle" disabled={!body.trim()} loading={busy} />
