@@ -1,10 +1,10 @@
-import { Button, Checkbox, Chip, SearchInput, Select, useToast } from '@tangible/ui';
+import { Button, Checkbox, Chip, SearchInput, Select } from '@tangible/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { LinkButton, useAllDetails, useAct, useDetails, useFocusRescue, useTitle } from '../components';
+import { LinkButton, useAllDetails, useDetails, useFocusRescue, useTitle } from '../components';
 import { fold } from '../search';
-import { parseCsv } from '../csv';
-import { cleanTags, useStore } from '../store';
+import { LetterboxdImport } from './LetterboxdImport';
+import { useStore } from '../store';
 import { posterUrl } from '../tmdb';
 import type { Film } from '../types';
 
@@ -13,11 +13,7 @@ import './Watched.css';
 
 export function Watched() {
   useTitle('Films watched');
-  const { data, myTags, importLogs } = useStore();
-  const { busy, act } = useAct('The import did not finish. Try again.');
-  const { toast } = useToast();
-  const file = useRef<HTMLInputElement>(null);
-
+  const { data, myTags } = useStore();
   const [params, setParams] = useSearchParams();
   const [showTags, setShowTags] = useState(false);
   const [search, setSearch] = useState('');
@@ -37,23 +33,6 @@ export function Watched() {
   };
   const toggle = (tag: string) => {
     setTags(selected.includes(tag) ? selected.filter(t => t !== tag) : [...selected, tag]);
-  };
-
-  /** Reads diary.csv, watched.csv or reviews.csv from a Letterboxd export. Ratings are ignored on purpose. */
-  const importFile = async (f: File) => {
-    const rows = parseCsv(await f.text()).flatMap((r) => {
-      const date = r['Watched Date'] || r.Date;
-      const year = Number(r.Year);
-      return r.Name && year && /^\d{4}-\d\d-\d\d$/.test(date ?? '') ? [{ title: r.Name, year, date, note: r.Review ?? '', tags: cleanTags((r.Tags ?? '').split(',')) }] : [];
-    });
-    if (!rows.length) {
-      toast({ stripe: true, theme: 'danger', title: 'No films found', description: 'Choose diary.csv or watched.csv from your Letterboxd export.' });
-      return;
-    }
-    await act(async () => {
-      const added = await importLogs(rows);
-      toast({ stripe: true, theme: 'success', title: added ? 'Films added' : 'These films are already here' });
-    });
   };
 
   const rescue = useFocusRescue();
@@ -112,13 +91,7 @@ export function Watched() {
       </div>
       {!films.length && <p>{selected.length ? 'No films match all selected tags.' : 'No films yet.'}</p>}
       <ul className="poster-grid">{films.map(f => <Tile key={f.id} film={f} />)}</ul>
-      <div className="watched-import">
-        <Button variant="outline" leftIconName="upload" label="Import from Letterboxd" loading={busy} onClick={() => file.current?.click()} />
-        <input
-          ref={file} type="file" accept=".csv,text/csv" hidden aria-label="Letterboxd CSV file"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }}
-        />
-      </div>
+      <LetterboxdImport />
     </div>
   );
 }

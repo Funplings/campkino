@@ -71,5 +71,5 @@ test('Film credits include portraits and group multiple crew jobs by person', as
     { name: 'Lee', role: 'Sam', profile: '/lee.jpg' },
     { name: 'Pat', role: 'Jo', profile: null },
   ]);
-  assert.deepEqual(result.crew, [{ name: 'Alex', role: 'Director · Writer', profile: '/alex.jpg' }]);
+  assert.deepEqual(result.crew, [{ name: 'Alex', role: 'Director, Writer', profile: '/alex.jpg' }]);
 });

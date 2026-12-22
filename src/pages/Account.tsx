@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useUnsavedChanges } from '../useUnsavedChanges';
-import { focusFirstInvalid, useAct, useDetails, useFilmOptions, useFocusRescue, useTitle } from '../components';
+import { useAct, useDetails, useFilmOptions, useFocusRescue, useTitle } from '../components';
 import { FavoritePosters } from './FavoritePosters';
 import { useStore } from '../store';
 import { forgetInviteCode } from '../invite';
@@ -227,66 +227,8 @@ export function Invites() {
         </section>
       )}
 
-      {me.owner && <EmailInvites />}
       {me.owner && members.length > 0 && <InviteTree members={members} />}
     </div>
-  );
-}
-
-/** Owners can still let a person in by their email address. */
-function EmailInvites() {
-  const { toast } = useToast();
-  const cache = useQueryClient();
-  const { busy, act } = useAct();
-  const [email, setEmail] = useState('');
-  const [tried, setTried] = useState(false);
-  const { data: invites = [] } = useQuery({
-    queryKey: ['invites'],
-    queryFn: () => must(supabase.from('invites').select('email, owner').order('created_at')),
-  });
-  const clean = email.trim().toLowerCase();
-  const ok = EMAIL.test(clean);
-  const reload = () => cache.invalidateQueries({ queryKey: ['invites'] });
-
-  const add = (e: FormEvent) => {
-    e.preventDefault();
-    setTried(true);
-    if (!ok) return focusFirstInvalid(e.currentTarget as HTMLFormElement);
-    void act(async () => {
-      if (!invites.some((i) => i.email === clean)) await must(supabase.from('invites').insert({ email: clean }));
-      await reload();
-      setEmail('');
-      setTried(false);
-      toast({ stripe: true, theme: 'success', title: `${clean} can now sign in` });
-    });
-  };
-  const remove = (who: string) => act(async () => { await must(supabase.from('invites').delete().eq('email', who)); await reload(); });
-
-  const rescue = useFocusRescue();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const rows = useRef<HTMLUListElement>(null);
-
-  return (
-    <section className="stack-sm">
-      <h2 className="h2" ref={heading}>Invite by email</h2>
-      <form className="stack-sm" onSubmit={add} noValidate>
-        <Field error={tried && !ok}>
-          <Field.Label>Email address</Field.Label>
-          <Field.Control><TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field.Control>
-          {tried && !ok && <Field.Error>Enter an email address.</Field.Error>}
-        </Field>
-        <div><Button type="submit" variant="outline" theme="primary" label="Invite" loading={busy} /></div>
-      </form>
-      <ul className="list" ref={rows}>
-        {invites.map((i, n) => (
-          <li key={i.email} className="title-row">
-            {i.email}
-            {!i.owner && <Button variant="link" size="sm" theme="secondary" label="Remove" aria-label={`Remove ${i.email}`}
-              onClick={() => { rescue(afterRow(rows, n, heading)); void remove(i.email); }} />}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

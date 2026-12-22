@@ -138,9 +138,29 @@ export function tmdbWith(token: string) {
     return (found.length ? found : await find(q)).slice(0, 12).map((r) => ({ tmdbId: r.id as number, title: r.title as string, year: yearOf(r) }));
   }
 
-  /** The TMDB id of the film with exactly this title and year. */
+  // Import matching must consider every exact match, including less popular films.
+  async function candidates(title: string, year: number) {
+    const params = new URLSearchParams({ query: title, year: String(year), include_adult: 'false' });
+    const matches = new Map<number, { tmdb_id: number; title: string; year: number }>();
+    for (let page = 1; ; page++) {
+      params.set('page', String(page));
+      const result = await ask(`/search/movie?${params}`);
+      if (!Array.isArray(result?.results)) throw new Error('Incomplete TMDB response');
+      for (const r of result.results) {
+        if (r.adult || r.softcore || yearOf(r) !== year) continue;
+        if (![r.title, r.original_title].some(t => t && fold(t) === fold(title))) continue;
+        matches.set(r.id, { tmdb_id: r.id, title: r.title, year });
+      }
+      if (page >= (result.total_pages ?? 1)) break;
+      if (page >= 10) throw new Error('Too many results to identify this film');
+    }
+    return [...matches.values()];
+  }
+
+  /** Only enrich a title-only film automatically if the match is unique. */
   async function match(title: string, year: number): Promise<number | undefined> {
-    return (await find(title, String(year))).find((r) => fold(r.title) === fold(title) && yearOf(r) === year)?.id;
+    const hits = await candidates(title, year);
+    return hits.length === 1 ? hits[0].tmdb_id : undefined;
   }
 
   // Page-only details. Keep these out of the database and catalogue payload.
@@ -159,26 +179,39 @@ export function tmdbWith(token: string) {
       backdrop: d.backdrop_path || null,
       synopsis: d.overview ?? '',
       cast: (d.credits?.cast ?? []).slice(0, 6).map((c: any) => ({ name: c.name, role: c.character, profile: c.profile_path || null })),
-      crew: [...crew.values()].map(({ name, profile, jobs }) => ({ name, profile, role: [...jobs].join(' · ') })),
+      crew: [...crew.values()].map(({ name, profile, jobs }) => ({ name, profile, role: [...jobs].join(', ') })),
     };
   }
 
   async function details(id: number) {
     const d = await ask(`/movie/${id}?append_to_response=credits`);
     if (!d || d.adult || d.softcore || !yearOf(d)) return null;
-    const directors = (d.credits?.crew ?? []).filter((c: any) => c.job === 'Director').map((c: any) => c.name);
-    const cast = [...(d.credits?.cast ?? [])].sort((a: any, b: any) => a.order - b.order).map((c: any) => c.name as string);
-    const country = d.origin_country?.[0] ?? d.production_countries?.[0]?.iso_3166_1;
+    const people = (rows: any[], kind: 'cast' | 'crew') => rows
+      .filter(c => Number.isInteger(c.id) && c.id > 0 && c.name?.trim())
+      .map((c, pos) => ({
+        id: c.id, name: c.name.trim(), profile: c.profile_path || null, pos, kind,
+        role: (kind === 'crew' ? c.job : c.character) || (kind === 'crew' ? 'Crew' : 'Cast'),
+      }));
+    const cast = people([...(d.credits?.cast ?? [])].sort((a, b) => a.order - b.order), 'cast');
+    const crew = people(d.credits?.crew ?? [], 'crew');
+    const genres = (d.genres ?? []).filter((g: any) => Number.isInteger(g.id) && g.name);
+    const countries: string[] = d.origin_country?.length ? d.origin_country
+      : (d.production_countries ?? []).map((c: any) => c.iso_3166_1);
+    const country_codes = countries.filter(code => /^[A-Z]{2}$/.test(code));
     return {
-      title: d.title.trim() as string, year: yearOf(d), tmdb_id: d.id as number, tmdb_at: new Date().toISOString(),
-      director: (directors.join(', ') || null) as string | null, poster: (d.poster_path || null) as string | null,
-      genres: (d.genres ?? []).map((g: any) => g.name as string).slice(0, 20),
-      country: country ? inWords(country, 'region') : null,
+      title: d.title.trim() as string, year: yearOf(d), tmdb_id: d.id as number,
+      credits: [...crew, ...cast], genre_ids: genres.map((g: any) => g.id), genre_labels: genres,
+      country_codes, language_code: /^[a-z]{2}$/.test(d.original_language) ? d.original_language : null,
+      poster: (d.poster_path || null) as string | null,
+      // The in-memory demo also consumes details, without the SQL catalog view.
+      director: crew.filter(c => c.role === 'Director').map(c => c.name).join(', ') || null,
+      genres: genres.map((g: any) => g.name),
+      country: country_codes.length ? inWords(country_codes[0], 'region') : null,
       language: languageOf(d),
       runtime: d.runtime > 0 && d.runtime <= 1500 ? (d.runtime as number) : null,
-      top_cast: [...new Set(cast)].slice(0, 10),
+      top_cast: [...new Set(cast.map(c => c.name))].slice(0, 10),
     };
   }
 
-  return { search, match, details, overview, catalog, catalogOptions };
+  return { search, candidates, match, details, overview, catalog, catalogOptions };
 }

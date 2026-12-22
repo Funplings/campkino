@@ -25,18 +25,18 @@ function DiscussionItem({ thread, replyId, action, fresh, at, children }: {
   thread: Thread; replyId?: string; action: string; fresh?: boolean; at: number; children?: ReactNode;
 }) {
   const { film, filmName } = useStore();
-  const movie = film(thread.filmIds[0]);
+  const movie = thread.filmId ? film(thread.filmId) : undefined;
   const link = '/discussion/' + thread.id + (replyId ? '?reply=' + encodeURIComponent(replyId) : '');
   return (
     <li className="activity-row" data-unread={fresh || undefined}>
       <Link className="activity-link" to={link}>
         <span className="activity-poster" aria-hidden>
-          {movie?.poster ? <img src={posterUrl(movie.poster, 92)} alt="" loading="lazy" /> : movie?.year}
+          {thread.person?.profile ? <img src={posterUrl(thread.person.profile)} alt="" /> : movie?.poster ? <img src={posterUrl(movie.poster, 92)} alt="" loading="lazy" /> : movie?.year}
         </span>
         <span className="activity-copy">
           {replyId && <span className="activity-action">{action}{fresh && <> <strong>New</strong></>}</span>}
           <span className="activity-title">{thread.titleSpoiler ? 'Title hidden (spoilers)' : thread.title}</span>
-          <span className="meta">{filmName(thread.filmIds[0])}</span>
+          <span className="meta">{thread.person?.name ?? filmName(thread.filmId!)}</span>
           {!replyId && <span className="meta">{action}</span>}
         </span>
         <time className="meta" dateTime={new Date(at).toISOString()} title={dateTime(at)}>{ago(at)}</time>
@@ -59,7 +59,7 @@ export function Activity() {
   const [limit, setLimit] = useState(10);
   const list = onlyNew ? items.filter(item => unread.has(item.post.id)) : items;
   const visible = list.slice(0, limit);
-  useDetails(visible.map(({ thread }) => thread.filmIds[0]));
+  useDetails(visible.flatMap(({ thread }) => thread.filmId ?? []));
   const rescue = useFocusRescue();
   const heading = useRef<HTMLHeadingElement>(null);
   const rows = useRef<HTMLUListElement>(null);
@@ -77,7 +77,7 @@ export function Activity() {
         </SegmentedControl>
         {!loading && !failed && unread.size > 0 &&
           <Button variant="link" size="sm" label="Mark all as read" loading={busy}
-            onClick={() => { rescue(() => [heading.current]); markRead({ add: [...unread] }); }} />}
+            onClick={() => { rescue(() => [heading.current]); markRead([...unread]); }} />}
       </div>
       {loading ? <p role="status">Loading replies…</p> : failed ?
         <Button variant="outline" onClick={retry} label="Retry loading replies" /> :
@@ -104,7 +104,7 @@ export function Following() {
   const [limit, setLimit] = useState(10);
   const threads = data.threads.filter(t => followed.has(t.id)).sort((a, b) => lastPost(b) - lastPost(a));
   const visible = threads.slice(0, limit);
-  useDetails(visible.map(t => t.filmIds[0]));
+  useDetails(visible.flatMap(t => t.filmId ?? []));
   const rescue = useFocusRescue();
   const heading = useRef<HTMLHeadingElement>(null);
   const rows = useRef<HTMLUListElement>(null);

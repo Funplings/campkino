@@ -2,12 +2,11 @@ import { DiscussionText, DiscussionEditor } from '../DiscussionText';
 import { Avatar, Button, Card, Dropdown, IconButton, useToast } from '@tangible/ui';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type SetStateAction } from 'react';
 import { Link, useLocation, useNavigationType, useParams } from 'react-router-dom';
-import { FilmLinks, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
+import { SubjectLink, MemberLink, NotFound, Poster, useAct, useDetails, useTitle } from '../components';
 import { ago, dateTime, useStore } from '../store';
 import type { Post, Thread } from '../types';
 import { FollowButton } from './Activity';
 import { useReadReplies } from '../useActivity';
-import { rememberVisit } from '../discussionVisits';
 import { lengthError } from '../textLimits';
 import { useUnsavedChanges } from '../useUnsavedChanges';
 import './Thread.css';
@@ -20,7 +19,7 @@ type Reply = { post: Post; to?: Post; replies: Reply[] };
 
 /** Replies in time order, at most three deep. Deeper ones sit side by side and say who they answer. */
 function arrange(t: Thread): { opener: Post; replies: Reply[] } {
-  const [opener, ...rest] = [...t.posts].sort((a, b) => a.at - b.at);
+  const [opener, ...rest] = t.posts;
   const byId = new Map(t.posts.map((p) => [p.id, p]));
   const parent = (p: Post) => byId.get(p.replyTo ?? '') ?? opener;
   const answers = (p: Post) => rest.filter((r) => parent(r) === p);
@@ -39,11 +38,11 @@ export function ThreadPage() {
 }
 
 function ThreadView({ t }: { t: Thread }) {
-  const { film, addPost, lastPost, me } = useStore();
+  const { film, addPost, moveThread, me } = useStore();
   useReadReplies(t);
-  // Snapshot on opening only. A background refresh is not another visit.
-  const [openedAt] = useState(() => lastPost(t));
-  useEffect(() => { rememberVisit(me.id, t.id, openedAt); }, [me.id, t.id, openedAt]);
+  const move = useAct('Could not move this discussion.');
+  const destination = t.category === 'casual' ? 'serious' : 'casual';
+  const movie = t.filmId ? film(t.filmId) : undefined;
   const { search, key } = useLocation();
   const navigation = useNavigationType();
   const [targetId, setTargetId] = useState<string>();
@@ -52,7 +51,7 @@ function ThreadView({ t }: { t: Thread }) {
   const { warning } = useUnsavedChanges(drafts > 0, 'Leaving now will discard your unfinished replies.', true);
   const composer = useRef<HTMLDivElement>(null);
   useTitle(t.title);
-  useDetails(t.filmIds);
+  useDetails(t.filmId ? [t.filmId] : []);
 
   useEffect(() => {
     // Honor Back/Forward after the reader scrolled away from the linked reply.
@@ -79,7 +78,7 @@ function ThreadView({ t }: { t: Thread }) {
   return (
     <div className="discussion-page stack">
       <nav className="crumbs" aria-label="Where you are">
-        <Link to="/">← Discussions</Link> / <FilmLinks ids={t.filmIds} />
+        <Link to="/">← Discussions</Link> / <SubjectLink thread={t} />
       </nav>
       {warning}
       <DraftCount value={setDrafts}>
@@ -87,17 +86,18 @@ function ThreadView({ t }: { t: Thread }) {
           <article className="thread__part stack-sm" id={`post-${opener.id}`}>
             <div className="thread-head">
               <div className="thread-head__posters">
-                {t.filmIds.map((id) => {
-                  const f = film(id);
-                  return f?.poster && <Link key={id} to={`/film/${id}`}><Poster film={f} /></Link>;
-                })}
+                {movie?.poster && <Link to={`/film/${movie.id}`}><Poster film={movie} /></Link>}
               </div>
               <div className="stack-sm">
                 <h1 className="h1">{t.title}</h1>
                 <div className="thread-head__byline">
                   <MemberLink id={opener.authorId} avatar />
                   <time className="meta" dateTime={new Date(opener.at).toISOString()} title={dateTime(opener.at)}>{ago(opener.at)}</time>
+                  <span className="meta">{t.category === 'serious' ? 'Serious' : 'Casual'}</span>
                   <FollowButton id={t.id} />
+                  {me.owner && <Button variant="link" size="sm" loading={move.busy}
+                    label={`Move to ${destination === 'casual' ? 'Casual' : 'Serious'}`}
+                    onClick={() => void move.act(() => moveThread(t.id, destination))} />}
                 </div>
               </div>
             </div>

@@ -92,9 +92,24 @@ export function MemberLink({ id, avatar = false }: { id: string; avatar?: boolea
   );
 }
 
-export function FilmLinks({ ids }: { ids: string[] }) {
+export function SubjectLink({ thread }: { thread: Thread }) {
   const { filmName } = useStore();
-  return <>{ids.map((id, i) => <span key={id}>{i > 0 && ' + '}<Link to={`/film/${id}`}>{filmName(id)}</Link></span>)}</>;
+  return thread.person ? <Link to={`/person/${thread.person.id}`}>{thread.person.name}</Link>
+    : <Link to={`/film/${thread.filmId}`}>{filmName(thread.filmId)}</Link>;
+}
+
+export function DiscussionSections({ threads, name, start }: { threads: Thread[]; name: string; start?: string }) {
+  return <>{(['casual', 'serious'] as const).map(category => {
+    const label = category === 'casual' ? 'Casual' : 'Serious';
+    return <section className="stack-sm" key={category}>
+      <div className="title-row">
+        <h2 className="h2">{label} discussions</h2>
+        {start && <LinkButton to={`${start}&category=${category}`} label={`Start a ${category} discussion`} size="sm" variant="outline" />}
+      </div>
+      <ThreadTable threads={threads.filter(t => t.category === category)} films={false} paginate
+        label={`${label} discussions about ${name}`} empty={`No ${category} discussions yet.`} />
+    </section>;
+  })}</>;
 }
 
 /** Keep marked titles out of every list, including link text for screen readers. */
@@ -106,7 +121,7 @@ export function ThreadLink({ thread, className }: { thread: Thread; className?: 
   );
 }
 
-const MAX_POSTERS = 3;
+
 
 const postedOn = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -127,9 +142,9 @@ export function ReplyCount({ count }: { count: number }) {
 export function ThreadTable({ threads, label, films = true, paginate = false, empty }: { threads: Thread[]; label: string; films?: boolean; paginate?: boolean; empty?: ReactNode }) {
   const { lastPost, film } = useStore();
   const phone = usePhone();
-  useDetails(films ? threads.flatMap((t) => t.filmIds) : []);
+  useDetails(films ? threads.flatMap(t => t.filmId ?? []) : []);
   // The same width in every row, so that the titles line up.
-  const posters = films ? Math.min(MAX_POSTERS, Math.max(1, ...threads.map((t) => t.filmIds.length))) : 0;
+  const posters = films ? 1 : 0;
   const columns = useMemo<DataTableProps<Thread>['columns']>(() => [
     {
       id: 'title', header: 'Discussion', enableSorting: false,
@@ -138,7 +153,8 @@ export function ThreadTable({ threads, label, films = true, paginate = false, em
           {posters > 0 && (
             // The film names below are the same links, so these are for the mouse only.
             <div className="thread-posters" style={{ '--posters': posters } as CSSProperties} aria-hidden>
-              {t.filmIds.slice(0, MAX_POSTERS).map((id) => {
+              {t.person?.profile && <img src={posterUrl(t.person.profile)} alt="" width={40} height={60} />}
+              {(t.filmId ? [t.filmId] : []).map((id) => {
                 const f = film(id);
                 return (
                   <Link key={id} to={`/film/${id}`} tabIndex={-1} title={f?.title}>
@@ -149,13 +165,14 @@ export function ThreadTable({ threads, label, films = true, paginate = false, em
             </div>
           )}
           <div className="thread-cell__text">
-            {films && !phone && <div className="thread-films"><FilmLinks ids={t.filmIds} /></div>}
+            {films && !phone && <div className="thread-films"><SubjectLink thread={t} /></div>}
             <ThreadLink thread={t} className="thread-title" />
             <div className="meta thread-author">
+              {films && <span>{t.category === 'serious' ? 'Serious' : 'Casual'}</span>}
               <MemberLink id={t.posts[0].authorId} avatar />
               {phone && !films ? <ThreadDate at={t.posts[0].at} /> : <span className="thread-date">{dateTime(t.posts[0].at)}</span>}
             </div>
-            {films && phone && <div className="meta thread-films"><FilmLinks ids={t.filmIds} /></div>}
+            {films && phone && <div className="meta thread-films"><SubjectLink thread={t} /></div>}
             <div className="meta thread-cell__mobile">
               <ReplyCount count={t.posts.length - 1} />
               <span>{ago(lastPost(t))}</span>

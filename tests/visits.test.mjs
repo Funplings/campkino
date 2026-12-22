@@ -1,37 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { newReplies, readVisits, rememberVisit } from '../src/discussionVisits.ts';
+import { newReplies, micros, orderPosts, legacyVisits } from '../src/discussionVisits.ts';
 
-const items = new Map();
-Object.defineProperty(globalThis, 'localStorage', { value: {
-  getItem: key => items.get(key),
-  setItem: (key, value) => items.set(key, value),
-}, configurable: true });
+const thread = { id: 't', posts: orderPosts('opener', [
+  { id: 'reply', authorId: 'other', at: 2, micros: 2001 },
+  { id: 'opener', authorId: 'other', at: 2, micros: 2002 },
+  { id: 'mine', authorId: 'me', at: 3 },
+]) };
 
-test('Only new replies from other people in a previously opened discussion count', () => {
-  const thread = { posts: [
-    { at: 1, authorId: 'other' }, { at: 2, authorId: 'other' },
-    { at: 5, authorId: 'other' }, { at: 3, authorId: 'other' }, { at: 4, authorId: 'me' },
-  ] };
+test('The explicit opener stays first and only newer replies by others count', () => {
+  assert.equal(thread.posts[0].id, 'opener');
+  assert.equal(micros('1970-01-01T00:00:00.002001Z'), 2001);
+  assert.deepEqual(newReplies(thread, 'me', 2000).map(p => p.id), ['reply']);
+  assert.deepEqual(newReplies(thread, 'me', 2001), []);
   assert.deepEqual(newReplies(thread, 'me'), []);
-  assert.deepEqual(newReplies(thread, 'me', 2).map(p => p.at), [3, 5]);
-  assert.deepEqual(newReplies(thread, 'me', 5), []);
 });
 
-test('Visit markers are bounded, scoped to the member and never move backwards', () => {
-  for (let i = 0; i < 105; i++) rememberVisit('me', String(i), i);
-  rememberVisit('me', '100', 78);
-  const visits = readVisits('me');
-  assert.equal(visits.size, 100);
-  assert.equal(visits.get('100'), 100);
-  assert.equal(visits.has('0'), false);
-  assert.equal(readVisits('another').size, 0);
-});
-
-test('Corrupt or blocked storage cannot prevent opening discussions', () => {
-  for (const key of items.keys()) items.set(key, 'unreadable');
-  assert.equal(readVisits('me').size, 0);
-  Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('blocked'); } });
-  assert.doesNotThrow(() => rememberVisit('me', 'test', 10));
-  assert.equal(readVisits('me').size, 0);
+test('Old browser visits never replace server reads or include later posts', () => {
+  const visits = JSON.stringify([['t', 2]]);
+  assert.deepEqual(legacyVisits(visits, [thread], new Map()), ['reply']);
+  assert.deepEqual(legacyVisits(visits, [thread], new Map([['t', 1]])), []);
 });

@@ -78,3 +78,4 @@
   .home-page .tui-pager__info { font-size: 12px; }
   .home-page .tui-pager__page-size-label select { width: 109px; min-width: 0; padding-inline: 5px 25px; font-size: 14px; }
 }
+.home-page .home-filters { flex-wrap: wrap; row-gap: 10px; }

@@ -1,4 +1,4 @@
-import { Button, DatePicker, Field, Textarea } from '@tangible/ui';
+import { Button, Checkbox, DatePicker, Field, Textarea } from '@tangible/ui';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { lengthError } from '../textLimits';
@@ -34,7 +34,7 @@ function LogForm({ film, editing }: { film: Film; editing?: Log }) {
   const { busy, act } = useAct();
   useDetails([film.id]);
 
-  const [initialDate] = useState(() => editing?.date ?? today());
+  const [initialDate] = useState(() => editing ? editing.date : today());
   const [date, setDate] = useState(initialDate);
   const [note, setNote] = useState(editing?.note ?? '');
   const [tags, setTags] = useState(editing?.tags ?? []);
@@ -74,10 +74,12 @@ function LogForm({ film, editing }: { film: Film; editing?: Log }) {
             <h2 className="log-title">{film.title} <span className="light">{film.year}</span></h2>
             {film.director && <p className="light">Directed by {film.director}</p>}
           </div>
-          <Field>
+          <Checkbox label="Date unknown" checked={date === null} disabled={busy}
+            onCheckedChange={unknown => setDate(unknown ? null : initialDate ?? today())} />
+          {date && <Field>
             <Field.Label>Date seen</Field.Label>
             <Field.Control><DatePicker value={toDate(date)} max={new Date()} onChange={(d) => setDate(isoDay(d.getTime()))} /></Field.Control>
-          </Field>
+          </Field>}
         </div>
         <div className="stack log-fields">
           <Field error={!!noteError}>

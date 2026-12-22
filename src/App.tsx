@@ -15,6 +15,7 @@ import { Home } from './pages/Home';
 import { LogFilm } from './pages/LogFilm';
 import { MemberPage } from './pages/Member';
 import { NewThread } from './pages/NewThread';
+import { PersonPage } from './pages/Person';
 import { OpenFilm } from './pages/OpenFilm';
 import { Talk } from './pages/Talk';
 import { ThreadPage } from './pages/Thread';
@@ -106,6 +107,7 @@ export function App() {
         <Route path="/log" element={<LogFilm />} />
         <Route path="/film/:id" element={<FilmBoard />} />
         <Route path="/film/:id/talk" element={<Talk />} />
+        <Route path="/person/:id" element={<PersonPage />} />
         <Route path="/tmdb/:id" element={<OpenFilm />} />
         <Route path="/discussion/:id" element={<ThreadPage />} />
         <Route path="/new" element={<NewThread />} />

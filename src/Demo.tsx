@@ -30,7 +30,12 @@ function load(): Data {
         ...data,
         logs: data.logs.map((l) => ({ ...l, tags: l.tags ?? sample.get(l.id) ?? [] })),
         // Saved when a discussion could have more than one film. Now each one belongs to its first film.
-        threads: data.threads.map((t) => ({ ...t, titleSpoiler: t.titleSpoiler ?? false, filmIds: t.filmIds.slice(0, 1) })),
+        threads: data.threads.map(t => {
+          const old = t as Thread & { filmIds?: string[] };
+          const subject = t.person ? { person: t.person } : { filmId: t.filmId ?? old.filmIds![0] };
+          return { id: t.id, title: t.title, posts: t.posts, titleSpoiler: t.titleSpoiler ?? false,
+            category: t.category ?? 'casual', ...subject };
+        }),
       };
     }
   } catch { /* unreadable storage: start from the sample data */ }
@@ -42,14 +47,6 @@ const facts = (t: any): Partial<Film> => ({
   genres: t.genres ?? undefined, country: t.country ?? undefined, language: t.language ?? undefined,
   runtime: t.runtime ?? undefined, cast: t.top_cast ?? undefined,
 });
-
-function withFilm(d: Data, title: string, year: number): [Data, Film] {
-  const key = title.trim().toLowerCase();
-  const hit = d.films.find((f) => f.title.toLowerCase() === key && f.year === year);
-  if (hit) return [d, hit];
-  const film: Film = { id: `film-${uid()}`, title: title.trim(), year };
-  return [{ ...d, films: [...d.films, film] }, film];
-}
 
 export function Demo({ children }: { children: ReactNode }) {
   const cache = useQueryClient();
@@ -72,11 +69,6 @@ export function Demo({ children }: { children: ReactNode }) {
     const ratings = [...current.values(), ...(data.legacyRatings ?? [])];
 
     const actions: Actions = {
-      addFilm: async (title, year) => {
-        const [next, f] = withFilm(data, title, year);
-        setData(next);
-        return f.id;
-      },
       addTmdbFilm: async (tmdbId) => {
         const known = data.films.find((f) => f.tmdbId === tmdbId);
         if (known) return known.id;
@@ -107,24 +99,26 @@ export function Demo({ children }: { children: ReactNode }) {
         });
         return id;
       },
-      addThread: async (title, filmId, body, titleSpoiler) => {
+      addThread: async (title, subject, body, titleSpoiler, category) => {
         const id = uid();
-        setData((d) => ({ ...d, threads: [...d.threads, { id, title: title.trim(), titleSpoiler, filmIds: [filmId], posts: [{ id: uid(), authorId: me.id, at: Date.now(), body: body.trim() }] }] }));
+        setData((d) => ({ ...d, threads: [...d.threads, { id, title: title.trim(), titleSpoiler, ...subject, category, posts: [{ id: uid(), authorId: me.id, at: Date.now(), body: body.trim() }] }] }));
         return id;
       },
+      moveThread: async (id, category) => setData(d => ({ ...d, threads: d.threads.map(t => t.id === id ? { ...t, category } : t) })),
       addPost: async (threadId, body, replyTo) => {
         const id = uid();
         setData((d) => ({ ...d, threads: d.threads.map((t) => (t.id === threadId ? { ...t, posts: [...t.posts, { id, authorId: me.id, at: Date.now(), body: body.trim(), replyTo }] } : t)) }));
         return id;
       },
-      importLogs: async (entries) => {
+      importLogs: async (entries, kind) => {
         let next = data;
         let added = 0;
         for (const e of entries) {
-          const [more, f] = withFilm(next, e.title, e.year);
-          next = more;
-          if (next.logs.some((l) => l.memberId === me.id && l.filmId === f.id && l.date === e.date)) continue;
-          next = { ...next, logs: [...next.logs, { id: uid(), memberId: me.id, filmId: f.id, date: e.date, note: e.note, tags: e.tags }] };
+          const existing = next.films.find(f => f.tmdbId === e.tmdb_id);
+          const f = existing ?? { id: uid(), title: e.title, year: e.year, tmdbId: e.tmdb_id };
+          if (!existing) next = { ...next, films: [...next.films, f] };
+          if (next.logs.some((l) => l.memberId === me.id && l.filmId === f.id && (kind === 'watched' || l.date === e.date))) continue;
+          next = { ...next, logs: [...next.logs, { id: uid(), memberId: me.id, filmId: f.id, date: e.date, createdAt: new Date().toISOString(), letterboxdUri: e.letterboxd_uri ?? undefined, note: e.note, tags: e.tags }] };
           added++;
         }
         setData(next);

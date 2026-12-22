@@ -18,9 +18,9 @@ const titles = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true
 export function watchedFilms(films: Film[], logs: Log[], tags: string[], order: string) {
   const history = new Map<string, { watched: string; logged: number; tags: Set<string> }>();
   for (const log of logs) {
-    const stats = history.get(log.filmId) ?? { watched: log.date, logged: 0, tags: new Set<string>() };
-    if (log.date > stats.watched) stats.watched = log.date;
-    stats.logged = Math.max(stats.logged, Date.parse(log.createdAt || log.date));
+    const stats = history.get(log.filmId) ?? { watched: log.date ?? '', logged: 0, tags: new Set<string>() };
+    if (log.date && log.date > stats.watched) stats.watched = log.date;
+    stats.logged = Math.max(stats.logged, Date.parse(log.createdAt || log.date || '') || 0);
     for (const tag of log.tags) stats.tags.add(tag);
     history.set(log.filmId, stats);
   }
@@ -43,8 +43,9 @@ export function watchedFilms(films: Film[], logs: Log[], tags: string[], order: 
         return (order === 'short' ? a.runtime - b.runtime : b.runtime - a.runtime) || byTitle;
       case 'logged': return y.logged - x.logged || byTitle;
       case 'loggedAsc': return x.logged - y.logged || byTitle;
-      case 'watchedAsc': return x.watched.localeCompare(y.watched) || byTitle;
-      default: return y.watched.localeCompare(x.watched) || byTitle;
+      default:
+        if (!x.watched || !y.watched) return Number(!!y.watched) - Number(!!x.watched) || byTitle;
+        return (order === 'watchedAsc' ? x.watched.localeCompare(y.watched) : y.watched.localeCompare(x.watched)) || byTitle;
     }
   });
 }

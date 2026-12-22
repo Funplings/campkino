@@ -34,3 +34,10 @@ test('Films sort both ways and unknown runtimes stay last', () => {
   assert.equal(ids('short'), 'abc');
   assert.equal(ids('long'), 'bac');
 });
+
+test('Unknown dates come last in either direction without hiding dated rewatches', () => {
+  const entries = [...logs, ...['a','d'].map(filmId => ({ filmId, date: null, createdAt: '2026-04-01', tags: [] }))];
+  for (const order of ['watched', 'watchedAsc']) {
+    assert.equal(watchedFilms(films, entries, [], order).map(f => f.id).join(''), ids(order) + 'd');
+  }
+});

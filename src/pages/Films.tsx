@@ -25,7 +25,7 @@ export function Films() {
 
   const films = useMemo(() => {
     const talk = new Map<string, number>();
-    for (const t of data.threads) for (const id of t.filmIds) talk.set(id, (talk.get(id) ?? 0) + 1);
+    for (const t of data.threads) if (t.filmId) talk.set(t.filmId, (talk.get(t.filmId) ?? 0) + 1);
     const scores = new Map<string, { average: number; ratings: number }>();
     for (const { filmId, score } of data.ratings) {
       const { average, ratings } = scores.get(filmId) ?? { average: 0, ratings: 0 };
